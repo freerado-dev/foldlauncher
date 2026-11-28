@@ -89,4 +89,20 @@ object Agenda {
             ctx.startActivity(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
+
+    /** Otvorí aplikáciu kalendára na dnešnom dni v mesačnom zobrazení (ak to aplikácia podporuje). */
+    fun openMonth(ctx: Context) {
+        val now = System.currentTimeMillis()
+        val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").let { ContentUris.appendId(it, now) }.build()
+        val samsung = "com.samsung.android.calendar"
+        val tries = listOf(
+            // Samsung Kalendár – mesačné zobrazenie
+            Intent(Intent.ACTION_VIEW, uri).setPackage(samsung).putExtra("viewType", "month").putExtra("VIEW", "MONTH").putExtra("launch_from_widget", false),
+            Intent(Intent.ACTION_VIEW, uri).putExtra("VIEW", "MONTH"),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
+        )
+        for (i in tries) {
+            if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
+    }
 }

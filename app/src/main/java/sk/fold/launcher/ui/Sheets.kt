@@ -527,7 +527,16 @@ fun AgendaSheet(ui: LauncherUi) {
         containerColor = popupBg(),
         contentColor = popupText(),
     ) { Column(Modifier.glass(st, 28.dp, fill = false)) {
-        Text("Váš program", fontSize = 22.sp, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Váš program", fontSize = 22.sp, modifier = Modifier.weight(1f))
+            // ikona kalendára – otvorí kalendár (mesačný náhľad)
+            androidx.compose.material3.IconButton(onClick = {
+                ui.sheet = null
+                sk.fold.launcher.data.Agenda.openMonth(ctx)
+            }) {
+                Icon(androidx.compose.material.icons.Icons.Filled.CalendarMonth, "Kalendár", modifier = Modifier.size(28.dp))
+            }
+        }
         val list = events
         if (list == null) {
             Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
