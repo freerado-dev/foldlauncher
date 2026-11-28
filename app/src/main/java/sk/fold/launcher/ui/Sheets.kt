@@ -356,7 +356,7 @@ fun FolderDialog(
     val inside = remember(apps, keys) { keys.mapNotNull { k -> apps.firstOrNull { it.key == k } } }
     FolderContainer(ui) {
         run {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (s.folderSheet) 0.dp else 16.dp, bottom = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).clickable { onRename() })
                     IconButton(onClick = onRename) { Icon(Icons.Filled.Edit, "Premenovať") }
@@ -365,6 +365,7 @@ fun FolderDialog(
                     }
                     IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, "Pridať aplikácie") }
                 }
+                Spacer(Modifier.height(12.dp))
                 if (inside.isEmpty()) Text("Priečinok je prázdny – pridaj aplikácie tlačidlom +", Modifier.padding(vertical = 24.dp))
                 else Text(
                     if (reorder) "Poradie zmeníš potiahnutím za úchyt ≡" else "Podrž aplikáciu pre odobratie z priečinka",
@@ -441,7 +442,8 @@ fun FavFolderSheet(ui: LauncherUi, id: String) {
     val ff = LocalFont.current
     FolderContainer(ui) {
         run {
-            Column(Modifier.padding(vertical = 16.dp)) {
+            // V paneli zdola: hlavička hneď pod úchytom a výrazná medzera pred zoznamom aplikácií
+            Column(Modifier.padding(top = if (s.folderSheet) 0.dp else 16.dp, bottom = 16.dp)) {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     FavFolderIcon(28.dp, s)
                     Spacer(Modifier.width(12.dp))
@@ -450,6 +452,7 @@ fun FavFolderSheet(ui: LauncherUi, id: String) {
                     IconButton(onClick = { ui.sheet = Sheet.RenameFavFolder(id) }) { Icon(Icons.Filled.Edit, "Premenovať") }
                     IconButton(onClick = { ui.sheet = Sheet.FavFolderApps(id) }) { Icon(Icons.Filled.Add, "Pridať aplikácie") }
                 }
+                Spacer(Modifier.height(20.dp))
                 if (inside.isEmpty()) Text("Priečinok je prázdny – pridaj aplikácie tlačidlom +", Modifier.padding(24.dp))
                 ReorderList(
                     keys = inside.map { it.key }, rowHeight = rowH, maxHeight = maxH,
