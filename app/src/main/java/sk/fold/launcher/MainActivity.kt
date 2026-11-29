@@ -143,6 +143,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        // po získaní zamerania znova skontrolovať klávesnicu (strážca v Root)
+        if (hasFocus) ui?.let { it.resumeTick++ }
         sk.fold.launcher.data.Diag.log("okno zameranie=$hasFocus, zameraný view=${currentFocus?.javaClass?.simpleName}")
     }
 

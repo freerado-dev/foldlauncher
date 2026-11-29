@@ -64,11 +64,16 @@ fun LauncherRoot(ui: LauncherUi) {
     LaunchedEffect(ui.sheet) { sk.fold.launcher.data.Diag.log("panel=${ui.sheet?.javaClass?.simpleName}") }
     LaunchedEffect(imeVisible, ui.drawerOpen, ui.sheet, ui.resumeTick) {
         if (!ui.drawerOpen && ui.sheet == null) {
-            if (imeVisible) sk.fold.launcher.data.Diag.imeOnHome(
+            // Klávesnicu riešime len keď je launcher naozaj vpredu (má zameranie okna).
+            // Inak patrí inému oknu nad plochou – zamknutej obrazovke, inej aplikácii, prechodu – a nie je naša.
+            val front = ui.activity.hasWindowFocus() &&
+                ui.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            if (imeVisible && !front) sk.fold.launcher.data.Diag.log("klávesnica patrí inému oknu (launcher nie je vpredu) – ignorujem")
+            if (imeVisible && front) sk.fold.launcher.data.Diag.imeOnHome(
                 ui.activity, "zoznam=${ui.drawerOpen} anim=${ui.drawerAnim.value} úprava=${ui.editMode} stránka=${ui.page}",
             )
             runCatching { focusManager.clearFocus(force = true) }
-            if (imeVisible) ui.hideKeyboard()
+            if (imeVisible && front) ui.hideKeyboard()
         }
     }
 
