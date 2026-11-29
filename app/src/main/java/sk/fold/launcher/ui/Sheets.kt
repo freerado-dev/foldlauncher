@@ -464,7 +464,9 @@ fun FavFolderSheet(ui: LauncherUi, id: String) {
                     val n = notifs[a.pkg]
                         Box(Modifier.weight(1f)) {
                             Row(
-                                Modifier.fillMaxWidth().height(rowH).clip(RoundedCornerShape(12.dp))
+                                Modifier.fillMaxWidth().height(rowH)
+                                    .swipeDismiss(s.favNotifText && n != null) { Badges.dismiss(a.pkg) }
+                                    .clip(RoundedCornerShape(12.dp))
                                     .combinedClickable(
                                         onClick = { Apps.launch(ui.activity, a); ui.sheet = null },
                                         onLongClick = { menu = true },

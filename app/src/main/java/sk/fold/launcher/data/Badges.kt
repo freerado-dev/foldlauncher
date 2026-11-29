@@ -21,6 +21,19 @@ object Badges {
             NotificationListenerService.requestRebind(BadgeService.component(ctx))
         }
     }
+    @Volatile var service: BadgeService? = null
+
+    /** Zruší všetky zrušiteľné notifikácie aplikácie (potiahnutím po riadku). */
+    fun dismiss(pkg: String): Boolean {
+        val svc = service ?: return false
+        return runCatching {
+            val keys = svc.activeNotifications.filter { it.packageName == pkg && it.isClearable }.map { it.key }
+            if (keys.isEmpty()) return false
+            svc.cancelNotifications(keys.toTypedArray())
+            true
+        }.getOrDefault(false)
+    }
+
     fun enabled(ctx: Context): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 }
@@ -28,10 +41,12 @@ object Badges {
 /** Počúva notifikácie len kvôli odznakom a textu v obľúbených. */
 class BadgeService : NotificationListenerService() {
     override fun onListenerConnected() {
+        Badges.service = this
         Badges.connected.value = true
         refresh()
     }
     override fun onListenerDisconnected() {
+        if (Badges.service === this) Badges.service = null
         Badges.connected.value = false
         Badges.state.value = emptyMap()
         runCatching { NotificationListenerService.requestRebind(component(this)) }

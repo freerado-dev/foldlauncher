@@ -1,5 +1,9 @@
 package sk.fold.launcher.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.composed
 import android.view.ViewGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -551,8 +555,11 @@ private fun FavoritesView(ui: LauncherUi, s: Settings, hDp: Dp) {
             val folder = if (a == null) s.favFolders[k] else null
             val count = if (a != null) notifs[a.pkg]?.count ?: 0
             else folder?.apps?.sumOf { key -> apps.firstOrNull { it.key == key }?.let { notifs[it.pkg]?.count } ?: 0 } ?: 0
+            val hasText = a != null && s.favNotifText && notifs[a.pkg] != null
             Row(
-                Modifier.fillMaxWidth().height(rowH).clip(RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth().height(rowH)
+                    .swipeDismiss(hasText) { a?.let { Badges.dismiss(it.pkg) } ?: false }
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { if (a != null) Apps.launch(ui.activity, a) else ui.sheet = Sheet.FavFolder(k) }
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -582,4 +589,40 @@ private fun FavoritesView(ui: LauncherUi, s: Settings, hDp: Dp) {
         }
         }
     }
+}
+
+
+/**
+ * Potiahnutie riadku doľava alebo doprava zruší notifikácie aplikácie (ako v Niagare).
+ * Riadok ide za prstom, po pustení za hranicou odletí a vráti sa už bez textu notifikácie.
+ */
+fun Modifier.swipeDismiss(enabled: Boolean, onDismiss: () -> Boolean): Modifier = composed {
+    if (!enabled) return@composed this
+    val scope = rememberCoroutineScope()
+    val off = remember { androidx.compose.animation.core.Animatable(0f) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val cb by rememberUpdatedState(onDismiss)
+    this
+        .graphicsLayer {
+            translationX = off.value
+            alpha = 1f - (kotlin.math.abs(off.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.8f)
+        }
+        .pointerInput(Unit) {
+            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                onDragEnd = {
+                    val w = size.width.toFloat()
+                    scope.launch {
+                        if (kotlin.math.abs(off.value) > w * 0.3f) {
+                            off.animateTo(if (off.value > 0) w else -w, androidx.compose.animation.core.tween(160))
+                            if (cb()) buzz(haptic, androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            off.snapTo(0f)
+                        } else off.animateTo(0f, androidx.compose.animation.core.spring())
+                    }
+                },
+                onDragCancel = { scope.launch { off.animateTo(0f) } },
+            ) { ch, d ->
+                ch.consume()
+                scope.launch { off.snapTo(off.value + d) }
+            }
+        }
 }
