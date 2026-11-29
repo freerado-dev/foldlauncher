@@ -97,7 +97,7 @@ fun LauncherRoot(ui: LauncherUi) {
 
         if (s.wallpaperDim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.wallpaperDim)))
         // Neumorfizmus: jednoliate bledé pozadie namiesto tapety
-        if (s.neu) Box(Modifier.fillMaxSize().background(Neu.Bg))
+        if (s.neu && s.neuBgAlpha > 0f) Box(Modifier.fillMaxSize().background(Neu.Bg.copy(alpha = s.neuBgAlpha)))
         // Hologram: modrá vineta cez tapetu
         if (s.launcherTheme == sk.fold.launcher.data.LauncherTheme.HOLO) Box(
             Modifier.fillMaxSize().background(

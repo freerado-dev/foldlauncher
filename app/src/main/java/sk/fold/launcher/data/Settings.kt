@@ -139,6 +139,8 @@ data class Settings(
     /** Farba pozadia okien a panelov (priečinky, Váš program) – RGB a priehľadnosť. */
     val popupColor: Long = 0xFF1C1C20,
     val popupAlpha: Float = 0.95f,
+    /** Krytie pozadia tém Aesthetic (1 = tapeta nie je vidieť). */
+    val neuBgAlpha: Float = 1f,
     /** Mesto pre počasie ("" = poloha telefónu). */
     val weatherCity: String = "",
     val weatherF: Boolean = false,

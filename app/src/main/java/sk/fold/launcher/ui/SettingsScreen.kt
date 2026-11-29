@@ -321,6 +321,9 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
             item {
                 Group {
                     ChoiceRow("Téma", LauncherTheme.entries, s.launcherTheme, { it.label }) { v -> edit { it.copy(launcherTheme = v) } }
+                    if (s.neu) SliderRow("Krytie pozadia témy", s.neuBgAlpha, 0f..1f, 0, {
+                        if (it >= 0.995f) "plné" else "${(it * 100).roundToInt()} % – tapeta presvitá"
+                    }) { v -> edit { it.copy(neuBgAlpha = v) } }
                     RingSettings(s)
                     SwitchRow("Animácia živých tapiet", "Vypnuté = tapeta je statická (bez lúčov a pohybu), šetrí batériu", s.wallAnimate) { v ->
                         edit { it.copy(wallAnimate = v) }
