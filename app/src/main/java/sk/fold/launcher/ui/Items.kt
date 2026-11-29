@@ -1,5 +1,6 @@
 package sk.fold.launcher.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
@@ -608,7 +609,7 @@ fun Modifier.swipeDismiss(enabled: Boolean, onDismiss: () -> Boolean): Modifier 
             alpha = 1f - (kotlin.math.abs(off.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.8f)
         }
         .pointerInput(Unit) {
-            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+            detectHorizontalDragGestures(
                 onDragEnd = {
                     val w = size.width.toFloat()
                     scope.launch {
