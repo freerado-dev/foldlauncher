@@ -153,6 +153,11 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         ui?.fingerDown = ev.actionMasked != android.view.MotionEvent.ACTION_UP && ev.actionMasked != android.view.MotionEvent.ACTION_CANCEL
+        // Systémové gesto „domov“ (potiahnutie zdola z inej aplikácie) pošle launcheru začiatok ťahu a potom ho zruší.
+        // Ťah zoznamu by tak ostal nedokončený – po zrušení ho hneď dorovnáme.
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+            window.decorView.postDelayed({ ui?.fixStuckDrawer(force = true) }, 60)
+        }
         when (ev.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> sk.fold.launcher.data.Diag.log("dotyk DOLE x=${ev.x.toInt()} y=${ev.y.toInt()}")
             android.view.MotionEvent.ACTION_UP -> sk.fold.launcher.data.Diag.log("dotyk HORE x=${ev.x.toInt()} y=${ev.y.toInt()}")
