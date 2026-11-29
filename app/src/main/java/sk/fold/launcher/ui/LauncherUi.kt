@@ -92,15 +92,23 @@ class LauncherUi(val activity: MainActivity) {
         animateDrawer(1f, velocity)
     }
 
-    fun closeDrawer(velocity: Float = 0f) {
-        if (!drawerOpen && drawerAnim.value == 0f) return
-        drawerOpen = false
-        searchFocus = false
-        // istota: skryť klávesnicu aj na úrovni okna
+    /** Skryje klávesnicu na úrovni okna (oboma spôsobmi – niektoré klávesnice reagujú len na jeden). */
+    fun hideKeyboard() {
         runCatching {
             androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
                 .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
         }
+        runCatching {
+            val imm = activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
+    }
+
+    fun closeDrawer(velocity: Float = 0f) {
+        if (!drawerOpen && drawerAnim.value == 0f) return
+        drawerOpen = false
+        searchFocus = false
+        hideKeyboard()
         animateDrawer(0f, velocity)
     }
 

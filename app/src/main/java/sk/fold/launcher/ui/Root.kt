@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,6 +55,17 @@ fun LauncherRoot(ui: LauncherUi) {
     BackHandler { ui.back() }
     val scope = rememberCoroutineScope()
     SideEffect { ui.scope = scope }
+
+    // Strážca klávesnice: na ploche nie je žiadne textové pole, takže ak sa klávesnica objaví bez otvoreného
+    // zoznamu aplikácií alebo panela (napr. po návrate z inej aplikácie), hneď sa skryje.
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(imeVisible, ui.drawerOpen, ui.sheet, ui.resumeTick) {
+        if (!ui.drawerOpen && ui.sheet == null) {
+            runCatching { focusManager.clearFocus(force = true) }
+            if (imeVisible) ui.hideKeyboard()
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Vonkajší / vnútorný displej podľa najmenšej šírky, na šírku podľa pomeru strán – každý má vlastné rozloženie.

@@ -58,6 +58,8 @@ class MainActivity : ComponentActivity() {
         if (ok) lifecycleScope.launch { sk.fold.launcher.data.Weather.refresh(this@MainActivity, force = true) }
         else toast("Bez polohy zadaj mesto v nastaveniach hodín")
         ui?.let { it.resumeTick++ }
+        // po návrate z inej aplikácie nesmie klávesnica ostať na ploche
+        ui?.let { if (!it.drawerOpen && it.sheet == null) it.hideKeyboard() }
     }
 
     private val calendarLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
