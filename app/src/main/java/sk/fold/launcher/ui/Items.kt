@@ -1,5 +1,6 @@
 package sk.fold.launcher.ui
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
@@ -338,7 +339,11 @@ fun weatherIcon(code: Int, day: Boolean): ImageVector = when (code) {
 }
 
 /** Farba písma hodín – vlastná alebo automatická (biela / tyrkysová v Hologram). */
-fun clockColor(s: Settings): Color = if (s.clockColor != 0L) Color(s.clockColor) else if (s.neu) Neu.Text else Color.White
+fun clockColor(s: Settings): Color {
+    val c = if (s.clockColor != 0L) Color(s.clockColor) else Color.White
+    // Neumorfizmus má svetlé pozadie: svetlá farba písma hodín by bola nečitateľná – automaticky stmavíme.
+    return if (s.neu && c.luminance() > 0.5f) Neu.Text else c
+}
 
 /** Počasie vedľa hodín – ikona a teplota, ťuknutím otvorí zvolenú aplikáciu. */
 @Composable
