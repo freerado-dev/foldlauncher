@@ -24,7 +24,7 @@ enum class DrawerStyle(val label: String) { LIST("Zoznam"), GRID("Mriežka") }
 enum class ClockStyle(val label: String) { LARGE("Veľké"), STACKED("Pod sebou"), MINIMAL("Malé") }
 
 /** Vzhľad celého launchera. */
-enum class LauncherTheme(val label: String) { STANDARD("Štandard"), HOLO("Hologram"), NEU("Neumorfizmus") }
+enum class LauncherTheme(val label: String) { STANDARD("Štandard"), HOLO("Hologram"), NEU("Aesthetic White"), NEU_DARK("Aesthetic Dark") }
 
 enum class RingStyle(val label: String) { CLASSIC("Klasický"), RADAR("Radar") }
 

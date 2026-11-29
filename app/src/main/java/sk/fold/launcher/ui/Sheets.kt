@@ -308,7 +308,7 @@ private fun popupBg(): Color {
 @Composable
 private fun popupLight(): Boolean {
     val s by Store.settings.collectAsState()
-    return s.neu || (!s.holo && Color(s.popupColor).luminance() > 0.5f)
+    return if (s.neu) !s.neuDark else (!s.holo && Color(s.popupColor).luminance() > 0.5f)
 }
 
 @Composable

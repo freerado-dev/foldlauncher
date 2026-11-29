@@ -97,7 +97,7 @@ fun LauncherRoot(ui: LauncherUi) {
 
         if (s.wallpaperDim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.wallpaperDim)))
         // Neumorfizmus: jednoliate bledé pozadie namiesto tapety
-        if (s.launcherTheme == sk.fold.launcher.data.LauncherTheme.NEU) Box(Modifier.fillMaxSize().background(Neu.Bg))
+        if (s.neu) Box(Modifier.fillMaxSize().background(Neu.Bg))
         // Hologram: modrá vineta cez tapetu
         if (s.launcherTheme == sk.fold.launcher.data.LauncherTheme.HOLO) Box(
             Modifier.fillMaxSize().background(
@@ -154,7 +154,7 @@ fun LauncherRoot(ui: LauncherUi) {
         ui.sheet !is Sheet.RenameItem && ui.sheet != Sheet.RemovePage)
     SideEffect {
         val c = WindowCompat.getInsetsController(ui.activity.window, view)
-        val lightBars = s.launcherTheme == sk.fold.launcher.data.LauncherTheme.NEU || (overlay && !dark) || (ui.feedVisible && !overlay)
+        val lightBars = if (s.neu) !s.neuDark else (overlay && !dark) || (ui.feedVisible && !overlay)
         c.isAppearanceLightStatusBars = lightBars
         c.isAppearanceLightNavigationBars = lightBars
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

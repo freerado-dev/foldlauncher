@@ -17,16 +17,19 @@ import sk.fold.launcher.data.Settings
 
 /** Téma „Neumorfizmus“ – bledé jednoliate pozadie a vystúpené mäkké boxy s tieňom a svetlom. */
 object Neu {
-    val Bg = Color(0xFFE0E5EC)
-    val Light = Color(0xFFFFFFFF)
-    val Dark = Color(0xFFA3B1C6)
-    val Text = Color(0xFF2E3238)
-    val TextSoft = Color(0xFF5F6670)
-    val Icon = Color(0xFF6B6F76)
+    /** Tmavé prevedenie (Aesthetic Dark) – nastavuje FoldTheme podľa témy. */
+    @Volatile var dark = false
+    val Bg get() = if (dark) Color(0xFF2A2D33) else Color(0xFFE0E5EC)
+    val Light get() = if (dark) Color(0xFF383C44) else Color(0xFFFFFFFF)
+    val Dark get() = if (dark) Color(0xFF16181C) else Color(0xFFA3B1C6)
+    val Text get() = if (dark) Color(0xFFE6E8EC) else Color(0xFF2E3238)
+    val TextSoft get() = if (dark) Color(0xFFA9AFB8) else Color(0xFF5F6670)
+    val Icon get() = if (dark) Color(0xFFB8BEC7) else Color(0xFF6B6F76)
     val Accent = Color(0xFF8BC34A)
 }
 
-val Settings.neu: Boolean get() = launcherTheme == LauncherTheme.NEU
+val Settings.neu: Boolean get() = launcherTheme == LauncherTheme.NEU || launcherTheme == LauncherTheme.NEU_DARK
+val Settings.neuDark: Boolean get() = launcherTheme == LauncherTheme.NEU_DARK
 
 /**
  * Vystúpený box: svetlo vľavo hore, tieň vpravo dole, výplň v farbe pozadia.
@@ -43,7 +46,7 @@ fun Modifier.neuBox(radius: Dp = 22.dp, inset: Dp = 7.dp, pad: Dp = 0.dp, circle
                 color = Neu.Bg.toArgb()
             }
             val nc = c.nativeCanvas
-            p.setShadowLayer(blur, d, d, Neu.Dark.copy(alpha = 0.9f).toArgb())
+            p.setShadowLayer(blur, d, d, Neu.Dark.copy(alpha = if (Neu.dark) 1f else 0.9f).toArgb())
             nc.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
             p.setShadowLayer(blur, -d, -d, Neu.Light.toArgb())
             nc.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)

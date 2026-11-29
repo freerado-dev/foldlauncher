@@ -342,7 +342,11 @@ fun weatherIcon(code: Int, day: Boolean): ImageVector = when (code) {
 fun clockColor(s: Settings): Color {
     val c = if (s.clockColor != 0L) Color(s.clockColor) else Color.White
     // Neumorfizmus má svetlé pozadie: svetlá farba písma hodín by bola nečitateľná – automaticky stmavíme.
-    return if (s.neu && c.luminance() > 0.5f) Neu.Text else c
+    return when {
+        s.neuDark && c.luminance() < 0.45f -> Neu.Text
+        s.neu && !s.neuDark && c.luminance() > 0.5f -> Neu.Text
+        else -> c
+    }
 }
 
 /** Počasie vedľa hodín – ikona a teplota, ťuknutím otvorí zvolenú aplikáciu. */
