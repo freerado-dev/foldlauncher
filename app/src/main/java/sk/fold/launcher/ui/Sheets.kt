@@ -301,14 +301,14 @@ fun AppPicker(
 @Composable
 private fun popupBg(): Color {
     val s by Store.settings.collectAsState()
-    return if (s.holo) Holo.GlassDeep else Color(s.popupColor).copy(alpha = s.popupAlpha)
+    return if (s.holo) Holo.GlassDeep else if (s.neu) Neu.Bg else Color(s.popupColor).copy(alpha = s.popupAlpha)
 }
 
 /** Text sa prispôsobí svetlosti pozadia, aby bol vždy čitateľný. */
 @Composable
 private fun popupLight(): Boolean {
     val s by Store.settings.collectAsState()
-    return !s.holo && Color(s.popupColor).luminance() > 0.5f
+    return s.neu || (!s.holo && Color(s.popupColor).luminance() > 0.5f)
 }
 
 @Composable

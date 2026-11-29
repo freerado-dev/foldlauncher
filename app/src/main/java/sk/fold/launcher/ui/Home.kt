@@ -161,7 +161,7 @@ fun HomeScreen(ui: LauncherUi, screen: Screen, layout: ScreenLayout, s: Settings
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 alpha = (1f - (pager.currentPage + pager.currentPageOffsetFraction)).coerceIn(0f, 1f)
-            }.background(if (s.holo) Color(0xE6050B16) else FEED_BG)
+            }.background(if (s.holo) Color(0xE6050B16) else if (s.neu) Neu.Bg else FEED_BG)
         )
     }
     val onFeed = off > 0 && !s.holo && pager.currentPage == 0 && !pager.isScrollInProgress

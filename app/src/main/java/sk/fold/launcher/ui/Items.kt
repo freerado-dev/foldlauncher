@@ -111,9 +111,14 @@ import java.util.Locale
 
 fun labelStyle(s: Settings, size: TextUnit, color: Color = Color.White) = TextStyle(
     // V téme Hologram svieti text tyrkysovo
-    color = if (s.holo && color == Color.White) Holo.Text else color,
+    color = when {
+        s.holo && color == Color.White -> Holo.Text
+        s.neu && color == Color.White -> Neu.Text
+        else -> color
+    },
     fontSize = size,
     shadow = when {
+        s.neu -> null
         s.holo -> Shadow(Holo.Cyan.copy(alpha = 0.75f), Offset.Zero, 12f)
         s.labelShadow -> Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1.5f), 5f)
         else -> null
@@ -214,7 +219,12 @@ private fun IconTile(label: String, s: Settings, wDp: Dp, hDp: Dp, badge: Int, n
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            if (s.holo) {
+            if (s.neu) {
+                // neumorfizmus: farebná ikona na vystúpenom kruhu
+                Box(Modifier.size(iconSize).neuBox(inset = 4.dp, circle = true, depth = 4.dp), contentAlignment = Alignment.Center) {
+                    icon((iconSize - 8.dp) * 0.74f)
+                }
+            } else if (s.holo) {
                 // sklenená dlaždica s tyrkysovým okrajom
                 Box(Modifier.size(iconSize).glass(s, iconSize * 0.26f), contentAlignment = Alignment.Center) { icon(iconSize * 0.74f) }
             } else icon(iconSize)
@@ -328,7 +338,7 @@ fun weatherIcon(code: Int, day: Boolean): ImageVector = when (code) {
 }
 
 /** Farba písma hodín – vlastná alebo automatická (biela / tyrkysová v Hologram). */
-fun clockColor(s: Settings): Color = if (s.clockColor != 0L) Color(s.clockColor) else Color.White
+fun clockColor(s: Settings): Color = if (s.clockColor != 0L) Color(s.clockColor) else if (s.neu) Neu.Text else Color.White
 
 /** Počasie vedľa hodín – ikona a teplota, ťuknutím otvorí zvolenú aplikáciu. */
 @Composable
@@ -352,7 +362,7 @@ private fun WeatherChip(ui: LauncherUi, s: Settings, textSize: TextUnit, iconSiz
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (now != null) weatherIcon(now.code, now.isDay) else Icons.Filled.Cloud, null,
-            tint = (if (s.holo) Holo.Cyan else Color.White).copy(alpha = if (now != null) 1f else 0.6f), modifier = Modifier.size(iconSize))
+            tint = (if (s.holo) Holo.Cyan else if (s.neu) Neu.Icon else Color.White).copy(alpha = if (now != null) 1f else 0.6f), modifier = Modifier.size(iconSize))
         Spacer(Modifier.width(4.dp))
         Text(if (now != null) "${now.temp}°" else "–°", style = labelStyle(s, textSize, clockColor(s)), fontFamily = LocalFont.current, maxLines = 1)
     }

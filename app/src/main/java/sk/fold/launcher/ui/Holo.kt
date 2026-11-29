@@ -92,11 +92,15 @@ fun Modifier.glass(s: Settings, radius: Dp = 18.dp, fill: Boolean = true): Modif
 }
 
 /** Panel na skle s vnútorným odsadením (hodiny, obľúbené…). */
-fun Modifier.holoPanel(s: Settings, pad: Dp = 8.dp, radius: Dp = 16.dp): Modifier =
-    if (!s.holo) this else this.glass(s, radius, fill = true).padding(pad)
+fun Modifier.holoPanel(s: Settings, pad: Dp = 8.dp, radius: Dp = 16.dp): Modifier = when {
+    s.neu -> this.neuBox(radius = 24.dp, pad = pad + 8.dp)
+    !s.holo -> this
+    else -> this.glass(s, radius, fill = true).padding(pad)
+}
 
 /** Widget „na skle“ – bez výplne (widget má vlastné pozadie), so svetlom a hranami cez obsah. */
-fun Modifier.holoFrame(s: Settings, radius: Dp = 18.dp): Modifier = glass(s, radius, fill = false)
+fun Modifier.holoFrame(s: Settings, radius: Dp = 18.dp): Modifier =
+    if (s.neu) neuBox(radius = 24.dp, pad = 10.dp) else glass(s, radius, fill = false)
 
 /** Animovaný holografický kruh – štýl a farba podľa nastavení. */
 @Composable

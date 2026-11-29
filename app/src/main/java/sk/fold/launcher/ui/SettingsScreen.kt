@@ -329,6 +329,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                     BeamSettings(ui, s)
                     Text(
                         if (s.holo) "Hologram: tmavomodré sklo, tyrkysové žiarenie a HUD panely. Na plochu si môžeš pridať animovaný Holo kruh (Pridať widget)."
+                        else if (s.neu) "Neumorfizmus: bledé jednoliate pozadie, každý widget v mäkkom vystúpenom boxe, ikony aplikácií vo farbe na vystúpených kruhoch."
                         else "Štandard: pôvodný vzhľad launchera.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),

@@ -60,7 +60,19 @@ fun FoldTheme(s: Settings, content: @Composable () -> Unit) {
         ThemeMode.DARK -> true
     }
     val holo = s.launcherTheme == sk.fold.launcher.data.LauncherTheme.HOLO
-    val scheme = if (holo) {
+    val neu = s.launcherTheme == sk.fold.launcher.data.LauncherTheme.NEU
+    val scheme = if (neu) {
+        // Neumorfizmus: bledosivé plochy, tmavý text, zelené zvýraznenie
+        lightColorScheme(
+            primary = Neu.Accent, onPrimary = Color.White, primaryContainer = Color(0xFFD3E8BC), onPrimaryContainer = Neu.Text,
+            secondary = Neu.Accent, tertiary = Neu.Accent,
+            background = Neu.Bg, onBackground = Neu.Text,
+            surface = Neu.Bg, onSurface = Neu.Text,
+            surfaceVariant = Color(0xFFD5DBE3), onSurfaceVariant = Neu.TextSoft,
+            surfaceContainer = Neu.Bg, surfaceContainerHigh = Color(0xFFE6EAF0), surfaceContainerLow = Neu.Bg,
+            outline = Color(0xFFB8C2CF),
+        )
+    } else if (holo) {
         // Hologram: tmavomodré sklo s tyrkysovým zvýraznením
         darkColorScheme(
             primary = Holo.Cyan, onPrimary = Color(0xFF00141F), primaryContainer = Color(0xFF0B3550), onPrimaryContainer = Holo.Text,
@@ -79,7 +91,7 @@ fun FoldTheme(s: Settings, content: @Composable () -> Unit) {
         else lightColorScheme(primary = a, secondary = a, tertiary = a)
     }
     val ff = if (holo && s.font == FontChoice.SYSTEM) fontFamily(FontChoice.CONDENSED) else fontFamily(s.font)
-    CompositionLocalProvider(LocalDark provides (dark || holo), LocalFont provides ff) {
+    CompositionLocalProvider(LocalDark provides ((dark || holo) && !neu), LocalFont provides ff) {
         MaterialTheme(colorScheme = scheme, typography = typographyFor(ff), content = content)
     }
 }

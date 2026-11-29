@@ -125,7 +125,7 @@ private fun FeedWidget(ui: LauncherUi, f: FeedItem, list: ScrollableState, all: 
     val fling = ScrollableDefaults.flingBehavior()
     var menu by remember { mutableStateOf(false) }
     val info = remember(f.widgetId) { runCatching { Widgets.manager.getAppWidgetInfo(f.widgetId) }.getOrNull() }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(f.height.dp).clip(RoundedCornerShape(22.dp)).holoFrame(s, 22.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(f.height.dp).then(if (s.neu) Modifier else Modifier.clip(RoundedCornerShape(22.dp))).holoFrame(s, 22.dp)) {
         val w = maxWidth
         if (info == null) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
