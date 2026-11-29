@@ -87,6 +87,7 @@ class LauncherUi(val activity: MainActivity) {
     }
 
     fun openDrawer(search: Boolean = false, velocity: Float = 0f) {
+        sk.fold.launcher.data.Diag.log("otváram zoznam aplikácií (hľadanie=$search)")
         searchFocus = search
         drawerOpen = true
         animateDrawer(1f, velocity)
@@ -106,6 +107,7 @@ class LauncherUi(val activity: MainActivity) {
 
     fun closeDrawer(velocity: Float = 0f) {
         if (!drawerOpen && drawerAnim.value == 0f) return
+        sk.fold.launcher.data.Diag.log("zatváram zoznam aplikácií")
         drawerOpen = false
         searchFocus = false
         hideKeyboard()

@@ -60,8 +60,13 @@ fun LauncherRoot(ui: LauncherUi) {
     // zoznamu aplikácií alebo panela (napr. po návrate z inej aplikácie), hneď sa skryje.
     val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(imeVisible) { sk.fold.launcher.data.Diag.log("klávesnica viditeľná=$imeVisible") }
+    LaunchedEffect(ui.sheet) { sk.fold.launcher.data.Diag.log("panel=${ui.sheet?.javaClass?.simpleName}") }
     LaunchedEffect(imeVisible, ui.drawerOpen, ui.sheet, ui.resumeTick) {
         if (!ui.drawerOpen && ui.sheet == null) {
+            if (imeVisible) sk.fold.launcher.data.Diag.imeOnHome(
+                ui.activity, "zoznam=${ui.drawerOpen} anim=${ui.drawerAnim.value} úprava=${ui.editMode} stránka=${ui.page}",
+            )
             runCatching { focusManager.clearFocus(force = true) }
             if (imeVisible) ui.hideKeyboard()
         }
@@ -126,6 +131,7 @@ fun LauncherRoot(ui: LauncherUi) {
 
         SheetHost(ui, screen, s)
         CrashReport()
+        DiagReport()
         DefaultLauncherPrompt(ui)
     }
 
@@ -183,6 +189,30 @@ private fun CrashReport() {
             }
         },
         confirmButton = { TextButton(onClick = { clip.setText(AnnotatedString(t)); done() }) { Text("Kopírovať") } },
+        dismissButton = { TextButton(onClick = { done() }) { Text("Zavrieť") } },
+    )
+}
+
+
+@Composable
+private fun DiagReport() {
+    val ctx = LocalContext.current
+    val report by sk.fold.launcher.data.Diag.report.collectAsState()
+    val t = report ?: return
+    val clip = LocalClipboardManager.current
+    fun done() { sk.fold.launcher.data.Diag.report.value = null }
+    AlertDialog(
+        onDismissRequest = { done() },
+        title = { Text("Klávesnica sa objavila na ploche") },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                Text("Zachytil som, čo sa dialo tesne predtým. Pošli mi to do Claude a nájdem príčinu.", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { clip.setText(AnnotatedString(t)) }) { Text("Kopírovať") }
+                TextButton(onClick = { sk.fold.launcher.data.Diag.setEnabled(ctx, false); done() }) { Text("Vypnúť túto diagnostiku") }
+                Text(t.take(8000), fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = { sk.fold.launcher.data.Diag.send(ctx, t); done() }) { Text("Poslať do Claude") } },
         dismissButton = { TextButton(onClick = { done() }) { Text("Zavrieť") } },
     )
 }

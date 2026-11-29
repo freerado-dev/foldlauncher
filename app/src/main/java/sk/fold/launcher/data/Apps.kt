@@ -112,6 +112,7 @@ object Apps {
     fun find(key: String?): AppInfo? = key?.let { k -> list.value.firstOrNull { it.key == k } }
 
     fun launch(c: Context, a: AppInfo, bounds: Rect? = null) {
+        Diag.log("spúšťam ${a.pkg}")
         runCatching { la.startMainActivity(a.component, a.user, bounds, null); Store.recordLaunch(a.key) }
             .onFailure { Toast.makeText(c, "Aplikáciu sa nepodarilo spustiť", Toast.LENGTH_SHORT).show() }
     }

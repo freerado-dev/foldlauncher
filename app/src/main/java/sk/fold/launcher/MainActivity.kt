@@ -113,23 +113,46 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        sk.fold.launcher.data.Diag.log("onNewIntent action=${intent.action} cat=${intent.categories} flags=0x${Integer.toHexString(intent.flags)}")
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) ui?.home()
     }
 
     override fun onStart() {
         super.onStart()
+        sk.fold.launcher.data.Diag.log("onStart")
         runCatching { Widgets.host.startListening() }
     }
 
     override fun onStop() {
         super.onStop()
+        sk.fold.launcher.data.Diag.log("onStop")
         runCatching { Widgets.host.stopListening() }
     }
 
     override fun onResume() {
         super.onResume()
+        sk.fold.launcher.data.Diag.log("onResume")
         ui?.let { it.resumeTick++ }
         sk.fold.launcher.data.Badges.rebind(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sk.fold.launcher.data.Diag.log("onPause")
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        sk.fold.launcher.data.Diag.log("okno zameranie=$hasFocus, zameraný view=${currentFocus?.javaClass?.simpleName}")
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> sk.fold.launcher.data.Diag.log("dotyk DOLE x=${ev.x.toInt()} y=${ev.y.toInt()}")
+            android.view.MotionEvent.ACTION_UP -> sk.fold.launcher.data.Diag.log("dotyk HORE x=${ev.x.toInt()} y=${ev.y.toInt()}")
+            android.view.MotionEvent.ACTION_CANCEL -> sk.fold.launcher.data.Diag.log("dotyk ZRUŠENÝ")
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
