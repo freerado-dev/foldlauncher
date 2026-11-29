@@ -138,17 +138,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        ui?.fixStuckDrawer(force = true)
         sk.fold.launcher.data.Diag.log("onPause")
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        // stratené/získané zameranie (horná lišta, iná aplikácia) môže prerušiť ťahanie zoznamu
+        ui?.fixStuckDrawer(force = true)
         // po získaní zamerania znova skontrolovať klávesnicu (strážca v Root)
         if (hasFocus) ui?.let { it.resumeTick++ }
         sk.fold.launcher.data.Diag.log("okno zameranie=$hasFocus, zameraný view=${currentFocus?.javaClass?.simpleName}")
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        ui?.fingerDown = ev.actionMasked != android.view.MotionEvent.ACTION_UP && ev.actionMasked != android.view.MotionEvent.ACTION_CANCEL
         when (ev.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> sk.fold.launcher.data.Diag.log("dotyk DOLE x=${ev.x.toInt()} y=${ev.y.toInt()}")
             android.view.MotionEvent.ACTION_UP -> sk.fold.launcher.data.Diag.log("dotyk HORE x=${ev.x.toInt()} y=${ev.y.toInt()}")

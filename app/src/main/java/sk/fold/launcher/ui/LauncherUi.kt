@@ -68,7 +68,17 @@ class LauncherUi(val activity: MainActivity) {
     /** Rozsah z kompozície – obsahuje hodiny snímok potrebné pre animácie. */
     var scope: CoroutineScope? = null
 
+    /** true, kým prst ťahá zoznam aplikácií (a krátko po tom). */
+    var dragging by mutableStateOf(false)
+    private var lastDrag = 0L
+    /** Prst je práve na displeji (nastavuje MainActivity). */
+    @Volatile var fingerDown = false
+    // Generácia: oneskorené „snapTo“ z ťahania nesmú prepísať novšiu animáciu (inak zoznam ostane visieť napr. na 3 %).
+    @Volatile private var gen = 0
+
     private fun animateDrawer(target: Float, velocity: Float) {
+        gen++
+        dragging = false
         val sc = scope
         if (sc == null) {
             activity.lifecycleScope.launch { runCatching { drawerAnim.snapTo(target) } }
@@ -117,7 +127,27 @@ class LauncherUi(val activity: MainActivity) {
     /** Ťahanie prstom – progres 0..1. */
     fun dragDrawer(p: Float) {
         val sc = scope ?: activity.lifecycleScope
-        sc.launch { runCatching { drawerAnim.snapTo(p.coerceIn(0f, 1f)) } }
+        dragging = true
+        lastDrag = android.os.SystemClock.uptimeMillis()
+        val g = gen
+        sc.launch { if (g == gen) runCatching { drawerAnim.snapTo(p.coerceIn(0f, 1f)) } }
+    }
+
+    /**
+     * Poistka: ak ťahanie skončilo bez pustenia prsta (napr. ho prerušila horná lišta alebo iné okno),
+     * zoznam by ostal neviditeľne „visieť“ nad plochou a chytal by dotyky. Vtedy ho dorovnáme.
+     */
+    fun fixStuckDrawer(force: Boolean = false) {
+        if (drawerAnim.isRunning) return
+        val idle = force || (!fingerDown && android.os.SystemClock.uptimeMillis() - lastDrag > 600)
+        if (!idle) return
+        val v = drawerAnim.value
+        if (!drawerOpen && (v != 0f || dragging)) {
+            sk.fold.launcher.data.Diag.log("oprava zaseknutého zoznamu (hodnota=$v)")
+            if (v > 0.4f && !force) openDrawer() else animateDrawer(0f, 0f)
+        } else if (drawerOpen && v < 0.999f && dragging) {
+            animateDrawer(1f, 0f)
+        }
     }
 
     /** Pustenie prsta – rozhodne podľa polohy a rýchlosti (rýchlosť v progrese za sekundu, + = otvárať). */

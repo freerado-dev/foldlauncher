@@ -105,7 +105,13 @@ fun LauncherRoot(ui: LauncherUi) {
             )
         )
 
-        val drawerVisible by remember { derivedStateOf { ui.drawerAnim.value > 0.001f } }
+        // Zoznam je v kompozícii len keď je otvorený, ťahá sa alebo sa animuje – nikdy nie „neviditeľne“ nad plochou.
+        val drawerVisible by remember {
+            derivedStateOf { ui.drawerAnim.value > 0.001f && (ui.drawerOpen || ui.dragging || ui.drawerAnim.isRunning) }
+        }
+        LaunchedEffect(Unit) {
+            while (true) { kotlinx.coroutines.delay(500); ui.fixStuckDrawer() }
+        }
         val hPx = constraints.maxHeight.toFloat()
 
         // Plocha pri otváraní zoznamu jemne ustúpi do pozadia.
