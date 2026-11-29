@@ -96,6 +96,11 @@ class LauncherUi(val activity: MainActivity) {
         if (!drawerOpen && drawerAnim.value == 0f) return
         drawerOpen = false
         searchFocus = false
+        // istota: skryť klávesnicu aj na úrovni okna
+        runCatching {
+            androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
         animateDrawer(0f, velocity)
     }
 

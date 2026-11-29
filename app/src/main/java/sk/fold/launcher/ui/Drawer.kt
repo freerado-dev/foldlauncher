@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -115,7 +116,9 @@ fun AppDrawer(ui: LauncherUi, s: Settings) {
 
     val usage by Store.usage.collectAsState()
     val recentKeys by Store.recent.collectAsState()
-    val all = remember(apps, s.hidden, s.renames, s.showWork, s.drawerSort, usage) {
+    // počet spustení ovplyvní poradie len pri triedení podľa používania (inak by sa zoznam zbytočne prepočítaval po každom spustení)
+    val usageKey = if (s.drawerSort == DrawerSort.USAGE) usage else null
+    val all = remember(apps, s.hidden, s.renames, s.showWork, s.drawerSort, usageKey) {
         val coll = Collator.getInstance()
         val base = apps.filter { it.key !in s.hidden && (s.showWork || !it.work) }
             .map { a -> labelOf(a, s).let { Entry(a, it, letterOf(it)) } }
@@ -141,6 +144,16 @@ fun AppDrawer(ui: LauncherUi, s: Settings) {
     LaunchedEffect(ui.searchFocus, s.autoKeyboard, ui.drawerOpen) {
         if (ui.drawerOpen && (ui.searchFocus || s.autoKeyboard)) runCatching { focus.requestFocus() }
     }
+    // Po zatvorení zoznamu vždy schovať klávesnicu a zrušiť zameranie – inak môže klávesnica ostať visieť nad plochou.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(ui.drawerOpen) {
+        if (!ui.drawerOpen) {
+            keyboard?.hide()
+            runCatching { focusManager.clearFocus(force = true) }
+            query = ""
+        }
+    }
+    DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
 
     fun openApp(a: AppInfo) {
         Apps.launch(ui.activity, a)

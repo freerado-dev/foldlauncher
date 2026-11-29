@@ -28,10 +28,14 @@ class BeamWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = BeamEngine()
 
     inner class BeamEngine : Engine() {
-        private val handler = Handler(Looper.getMainLooper())
-        private var visible = false
-        private var w = 0
-        private var h = 0
+        // Kreslenie beží na vlastnom vlákne – nikdy nebrzdí plochu ani zoznam aplikácií.
+        private val thread = android.os.HandlerThread("wall-draw", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+        private val handler = Handler(thread.looper)
+        private val lock = Any()
+        @Volatile private var surfaceOk = false
+        @Volatile private var visible = false
+        @Volatile private var w = 0
+        @Volatile private var h = 0
         private val start = SystemClock.uptimeMillis()
         private val renderer = BeamRenderer(this@BeamWallpaper)
         private val frame = object : Runnable {
@@ -50,12 +54,13 @@ class BeamWallpaper : WallpaperService() {
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             w = width; h = height
-            draw()
+            surfaceOk = true
+            handler.post { draw() }
             // po rozložení / zmene displeja sa animácia spustí aj vtedy, keď nepríde zmena viditeľnosti
             if (isVisible) { visible = true; handler.removeCallbacks(frame); handler.post(frame) }
         }
 
-        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = draw()
+        override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) { handler.post { draw() } }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
@@ -66,15 +71,21 @@ class BeamWallpaper : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             visible = false
             handler.removeCallbacks(frame)
+            // počká na prípadné práve bežiace kreslenie, aby sa nekreslilo do zničeného povrchu
+            synchronized(lock) { surfaceOk = false }
+            super.onSurfaceDestroyed(holder)
         }
 
         override fun onDestroy() {
-            handler.removeCallbacks(frame)
+            handler.removeCallbacksAndMessages(null)
+            thread.quitSafely()
             super.onDestroy()
         }
 
-        private fun draw() {
-            if (w == 0 || h == 0) return
+        private fun draw() = synchronized(lock) { drawLocked() }
+
+        private fun drawLocked() {
+            if (w == 0 || h == 0 || !surfaceOk) return
             val holder = surfaceHolder
             val c: Canvas = runCatching { holder.lockHardwareCanvas() }.getOrNull()
                 ?: runCatching { holder.lockCanvas() }.getOrNull() ?: return

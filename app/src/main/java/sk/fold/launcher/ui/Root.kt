@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
@@ -106,7 +107,7 @@ fun LauncherRoot(ui: LauncherUi) {
                 scaleX = sc; scaleY = sc
                 shape = RoundedCornerShape(((1f - k.coerceAtMost(1f)) * 40f).dp)
                 clip = p < 0.999f
-            }) {
+            }.imePadding()) {
                 AppDrawer(ui, s)
             }
         }
