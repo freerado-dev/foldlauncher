@@ -80,6 +80,7 @@ data class Settings(
     // mriežka pri zmene veľkosti panelov
     val presetV: Int = 0,
     val spinFolderIcons: Boolean = true,
+    val doubleTapLock: Boolean = true,
     val clockApp: String = "",
     val weatherApp: String = "",
     val badges: Boolean = true,
@@ -297,7 +298,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -344,6 +345,7 @@ object Store {
             searchMic = j.optBoolean("searchMic", d.searchMic),
             presetV = j.optInt("presetV", 0),
             spinFolderIcons = j.optBoolean("spinFolderIcons", true),
+            doubleTapLock = j.optBoolean("doubleTapLock", true),
             clockApp = j.optString("clockApp", ""),
             weatherApp = j.optString("weatherApp", ""),
             badges = j.optBoolean("badges", d.badges),

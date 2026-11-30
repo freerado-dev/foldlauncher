@@ -229,7 +229,7 @@ class Sphere {
 fun OrbitArea(
     orbs: List<Orb>, s: Settings, time: FloatState, galaxy: Galaxy, spread: Float, modifier: Modifier,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
-    offX: Float = 0f, offY: Float = 0f,
+    offX: Float = 0f, offY: Float = 0f, onEmptyDoubleTap: () -> Unit = {},
 ) {
     val acc = LocalAccent.current
     val apps by Apps.list.collectAsState()
@@ -277,6 +277,9 @@ fun OrbitArea(
     val long by rememberUpdatedState(onOrbLong)
     val core by rememberUpdatedState(onCore)
     val empty by rememberUpdatedState(onEmptyLong)
+    val emptyDouble by rememberUpdatedState(onEmptyDoubleTap)
+    val lastEmptyTap = remember { longArrayOf(0L) }
+    val lastEmptyPos = remember { floatArrayOf(0f, 0f) }
     val geo = remember { FloatArray(4) } // cx, cy, R, coreR
 
     Canvas(
@@ -320,6 +323,18 @@ fun OrbitArea(
                             when {
                                 o != null -> tap(o)
                                 hypot(ch.position.x - geo[0], ch.position.y - geo[1]) < geo[3] -> core()
+                                else -> {
+                                    // dvojité ťuknutie na prázdne miesto (mimo orbov a stredu)
+                                    val now = ch.uptimeMillis
+                                    val near = hypot(ch.position.x - lastEmptyPos[0], ch.position.y - lastEmptyPos[1]) < 60.dp.toPx()
+                                    if (now - lastEmptyTap[0] < viewConfiguration.doubleTapTimeoutMillis && near) {
+                                        lastEmptyTap[0] = 0L
+                                        emptyDouble()
+                                    } else {
+                                        lastEmptyTap[0] = now
+                                        lastEmptyPos[0] = ch.position.x; lastEmptyPos[1] = ch.position.y
+                                    }
+                                }
                             }
                         }
                         break
