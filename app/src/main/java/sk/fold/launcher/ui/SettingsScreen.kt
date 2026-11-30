@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.IconButton
@@ -110,6 +122,25 @@ private fun ClickRow(title: String, sub: String? = null, onClick: () -> Unit) {
 }
 
 @Composable
+private fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.size(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun SwitchRow(title: String, sub: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 18.dp, vertical = 10.dp),
@@ -156,7 +187,9 @@ private fun edit(f: (Settings) -> Settings) = Store.editSettings(f)
 @Composable
 fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
     var sub by remember { mutableStateOf<String?>(null) }
-    BackHandler { if (sub != null) sub = null else onClose() }
+    // Hlavná ponuka → sekcia → podstránka; späť ide vždy o úroveň vyššie.
+    var section by remember { mutableStateOf<String?>(null) }
+    BackHandler { if (sub != null) sub = null else if (section != null) section = null else onClose() }
     when (sub) {
         "fav" -> { FavoritesEditor(ui) { sub = null }; return }
         "hidden" -> { HiddenApps { sub = null }; return }
@@ -178,9 +211,10 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
     var confirmCopy by remember { mutableStateOf<Pair<Screen, Screen>?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    FullSheet("Nastavenia", onClose = onClose) {
-        LazyColumn(Modifier.fillMaxSize()) {
-            if (!isDefault) item {
+    FullSheet(section ?: "Nastavenia", onClose = { if (section != null) section = null else onClose() }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (section != null) item { Spacer(Modifier.size(8.dp)) }
+            if (section == null && !isDefault) item {
                 Card(
                     Modifier.fillMaxWidth().padding(12.dp), shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -195,7 +229,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            if (!badgesOn || !a11yOn) {
+            if (section == null && (!badgesOn || !a11yOn)) {
                 item { SectionTitle("Povolenia") }
                 item {
                     Group {
@@ -224,7 +258,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                     }
                 }
             }
-            if (!a11yOn) item {
+            if (section == null && !a11yOn) item {
                 Group {
                     val adminOn = remember(tick) { sk.fold.launcher.data.SysActions.adminActive(act) }
                     ClickRow(
@@ -235,8 +269,23 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Plocha – mriežka") }
-            item {
+            if (section == null) item {
+                Spacer(Modifier.size(8.dp))
+                Group {
+                    MenuRow(Icons.Filled.GridView, "Plocha – mriežka", "Riadky, stĺpce, feed, priečinky, listovanie") { section = "Plocha – mriežka" }
+                    MenuRow(Icons.Filled.Wallpaper, "Vzhľad plochy", "Lišty, tapeta, hodiny a počasie") { section = "Vzhľad plochy" }
+                    MenuRow(Icons.Filled.Apps, "Ikony", "Tvar, balík ikon, veľkosť, názvy") { section = "Ikony" }
+                    MenuRow(Icons.Filled.AutoAwesome, "Téma launchera", "Štandard, Hologram, Aesthetic, živé tapety") { section = "Téma launchera" }
+                    MenuRow(Icons.Filled.Palette, "Písmo a farby", "Písmo, svetlý/tmavý režim, farba zvýraznenia") { section = "Písmo a farby" }
+                    MenuRow(Icons.Filled.FormatListBulleted, "Zoznam aplikácií", "Štýl, triedenie, skryté aplikácie, obľúbené") { section = "Zoznam aplikácií" }
+                    MenuRow(Icons.Filled.Notifications, "Notifikácie", "Odznaky a text notifikácií") { section = "Notifikácie" }
+                    MenuRow(Icons.Filled.Gesture, "Gestá", "Ťuknutia, potiahnutia, hlasový asistent") { section = "Gestá" }
+                    MenuRow(Icons.Filled.Tune, "Správanie", "Vibrácie, animácie, predvolený launcher") { section = "Správanie" }
+                    MenuRow(Icons.Filled.Backup, "Záloha a údržba", "Export, obnova, reštart") { section = "Záloha a údržba" }
+                }
+            }
+
+            if (section == "Plocha – mriežka") item {
                 Group {
                     Text(
                         "Aktuálne: ${screen.label}. Každý displej má vlastné rozloženie na výšku aj na šírku. " +
@@ -287,8 +336,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Vzhľad plochy") }
-            item {
+            if (section == "Vzhľad plochy") item {
                 Group {
                     SwitchRow("Skryť stavový riadok", checked = s.hideStatusBar) { v -> edit { it.copy(hideStatusBar = v) } }
                     SwitchRow("Skryť navigačnú lištu", "Zobrazí sa potiahnutím od spodného okraja", s.hideNavBar) { v -> edit { it.copy(hideNavBar = v) } }
@@ -301,8 +349,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Ikony") }
-            item {
+            if (section == "Ikony") item {
                 Group {
                     ChoiceRow("Tvar ikon", IconShape.entries, s.iconShape, { it.label }) { v -> edit { it.copy(iconShape = v) } }
                     ClickRow("Balík ikon", IconPacks.list(ctx).firstOrNull { it.pkg == s.iconPack }?.label ?: "Žiadny") { sub = "pack" }
@@ -317,8 +364,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Téma launchera") }
-            item {
+            if (section == "Téma launchera") item {
                 Group {
                     ChoiceRow("Téma", LauncherTheme.entries, s.launcherTheme, { it.label }) { v -> edit { it.copy(launcherTheme = v) } }
                     if (s.neu) SliderRow("Krytie pozadia témy", s.neuBgAlpha, 0f..1f, 0, {
@@ -339,8 +385,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                     )
                 }
             }
-            item { SectionTitle("Písmo a farby") }
-            item {
+            if (section == "Písmo a farby") item {
                 Group {
                     ChoiceRow("Písmo", FontChoice.entries, s.font, { it.label }) { v -> edit { it.copy(font = v) } }
                     ChoiceRow("Téma", ThemeMode.entries, s.theme, { it.label }) { v -> edit { it.copy(theme = v) } }
@@ -363,8 +408,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Zoznam aplikácií") }
-            item {
+            if (section == "Zoznam aplikácií") item {
                 Group {
                     ChoiceRow("Štýl", DrawerStyle.entries, s.drawerStyle, { it.label }) { v -> edit { it.copy(drawerStyle = v) } }
                     ChoiceRow("Zoradiť", DrawerSort.entries, s.drawerSort, { it.label }) { v -> edit { it.copy(drawerSort = v) } }
@@ -393,8 +437,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Notifikácie") }
-            item {
+            if (section == "Notifikácie") item {
                 Group {
                     val conn by Badges.connected.collectAsState()
                     val counted by Badges.state.collectAsState()
@@ -417,8 +460,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Gestá") }
-            item {
+            if (section == "Gestá") item {
                 Group {
                     ClickRow("Hlasový asistent", "Čo spustí tlačidlo asistenta na ploche a gesto „Hlasový asistent“") { sub = "voice" }
                     GestureRow("Dvojité ťuknutie", s.doubleTap) { v -> edit { it.copy(doubleTap = v) } }
@@ -427,8 +469,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Správanie") }
-            item {
+            if (section == "Správanie") item {
                 Group {
                     SwitchRow("Haptická odozva", "Vibrácia pri podržaní a zmene veľkosti", s.haptics) { v -> edit { it.copy(haptics = v) } }
                     ChoiceRow("Rýchlosť animácií", AnimSpeed.entries, s.animSpeed, { it.label }) { v -> edit { it.copy(animSpeed = v) } }
@@ -436,8 +477,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item { SectionTitle("Záloha a údržba") }
-            item {
+            if (section == "Záloha a údržba") item {
                 Group {
                     ClickRow("Exportovať nastavenia a plochu") { act.exportBackup() }
                     ClickRow("Obnoviť zo zálohy") { act.importBackup() }
@@ -449,7 +489,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                 }
             }
 
-            item {
+            if (section == null) item {
                 Text(
                     "Fold Launcher ${remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }}",
                     Modifier.fillMaxWidth().padding(24.dp),
