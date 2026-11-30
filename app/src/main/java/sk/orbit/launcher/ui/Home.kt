@@ -243,6 +243,7 @@ fun OrbitRoot() {
         MaterialTheme(colorScheme = darkColorScheme(primary = acc)) {
             BoxWithConstraints(Modifier.fillMaxSize().background(H.Bg)) {
                 val landscape = maxWidth > maxHeight * 1.05f
+                val fullW = maxWidth
                 heightPx = constraints.maxHeight.toFloat()
                 SpaceBackground(time, acc, s.particles, Modifier.fillMaxSize())
 
@@ -297,7 +298,7 @@ fun OrbitRoot() {
                         )
                     }
                     if (landscape) {
-                        val panelW: Dp = (maxWidth * 0.24f).coerceIn(210.dp, 310.dp)
+                        val panelW: Dp = (fullW * 0.24f).coerceIn(210.dp, 310.dp)
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
                             if (s.topBar) TopBar(s, data, time) { ov = Ov.Settings }
                             Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
