@@ -403,6 +403,16 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                                         .clickable { edit { it.copy(accent = c) } },
                                     contentAlignment = Alignment.Center,
                                 ) { if (c == s.accent) Icon(Icons.Filled.Check, null, tint = Color.White) }
+                            }                            var pick by remember { mutableStateOf(false) }
+                            val custom = s.accent !in ACCENTS
+                            Box(
+                                Modifier.padding(4.dp).size(40.dp).clip(CircleShape)
+                                    .border(if (custom) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    .clickable { pick = true },
+                                contentAlignment = Alignment.Center,
+                            ) { if (custom) Box(Modifier.size(40.dp).background(Color(s.accent))) else PaletteSwatch() }
+                            if (pick) ColorPickerDialog("Farba zvýraznenia", Color(s.accent), onDismiss = { pick = false }) { c ->
+                                edit { it.copy(accent = c.toLongArgb()) }; pick = false
                             }
                         }
                     }
@@ -433,6 +443,19 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                                 Icon(Icons.Filled.Folder, null, tint = Color(c), modifier = Modifier.size(34.dp))
                                 if (c == s.favFolderColor) Icon(Icons.Filled.Check, null, tint = Color.Black.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
                             }
+                        }
+                        var pickF by remember { mutableStateOf(false) }
+                        Box(
+                            Modifier.padding(4.dp).size(40.dp).clip(CircleShape).clickable { pickF = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (s.favFolderColor !in FOLDER_COLORS) {
+                                Icon(Icons.Filled.Folder, null, tint = Color(s.favFolderColor), modifier = Modifier.size(34.dp))
+                                Icon(Icons.Filled.Check, null, tint = Color.Black.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                            } else PaletteSwatch()
+                        }
+                        if (pickF) ColorPickerDialog("Farba priečinkov", Color(s.favFolderColor), onDismiss = { pickF = false }) { c ->
+                            edit { it.copy(favFolderColor = c.toLongArgb()) }; pickF = false
                         }
                     }
                 }
@@ -568,13 +591,12 @@ private fun RingSettings(s: Settings) {
                 Box(
                     Modifier.padding(3.dp).size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable { hex = true },
                     contentAlignment = Alignment.Center,
-                ) { Text("#", fontWeight = FontWeight.Bold) }
+                ) { PaletteSwatch() }
             }
         }
     }
-    if (hex) TextDialog("Vlastná farba kruhu (HEX)", "#%06X".format(s.ringColor and 0xFFFFFF), "Napr. #FF6A00", onDismiss = { hex = false }) { v ->
-        val c = v.removePrefix("#").toLongOrNull(16)
-        if (c != null && v.removePrefix("#").length == 6) edit { it.copy(ringColor = 0xFF000000 or c) }
+    if (hex) ColorPickerDialog("Vlastná farba kruhu", Color(s.ringColor), onDismiss = { hex = false }) { c ->
+        edit { it.copy(ringColor = c.toLongArgb()) }
         hex = false
     }
 }
@@ -600,6 +622,16 @@ private fun WallpaperSettings(s: Settings) {
                         if (c == s.wallColor) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, CircleShape)
                     .clickable { edit { it.copy(wallColor = c) } },
             )
+        }
+        var pickW by remember { mutableStateOf(false) }
+        Box(
+            Modifier.padding(4.dp).size(34.dp).clip(CircleShape)
+                .border(if (s.wallColor !in WALL_COLORS) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                .clickable { pickW = true },
+            contentAlignment = Alignment.Center,
+        ) { if (s.wallColor !in WALL_COLORS) Box(Modifier.size(34.dp).background(Color(s.wallColor))) else PaletteSwatch() }
+        if (pickW) ColorPickerDialog("Farba tapety", Color(s.wallColor), onDismiss = { pickW = false }) { c ->
+            edit { it.copy(wallColor = c.toLongArgb()) }; pickW = false
         }
     }
     ClickRow("Nastaviť ako tapetu", "Na Folde nastav zvlášť zložený aj rozložený – vnútorný displej má vlastnú tapetu") {
@@ -655,7 +687,7 @@ private fun BeamSettings(ui: LauncherUi, s: Settings) {
         Box(
             Modifier.padding(4.dp).size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable { hex = true },
             contentAlignment = Alignment.Center,
-        ) { Text("#", fontWeight = FontWeight.Bold) }
+        ) { PaletteSwatch() }
     }
     SwitchRow("Osvetliť tmavé 3D medzery", "Lúč pri prechode medzerou na chvíľu jemne rozsvieti jej tieň", s.beamGapGlow) { v -> edit { it.copy(beamGapGlow = v) } }
     ChoiceRow("Počet lúčov naraz", listOf(1, 2, 3), s.beamCount, { "$it" }) { v -> edit { it.copy(beamCount = v) } }
@@ -674,9 +706,8 @@ private fun BeamSettings(ui: LauncherUi, s: Settings) {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-    if (hex) TextDialog("Vlastná farba lúča (HEX)", "#%06X".format(s.beamColor and 0xFFFFFF), "Napr. #00E5FF", onDismiss = { hex = false }) { v ->
-        val c = v.removePrefix("#").toLongOrNull(16)
-        if (c != null && v.removePrefix("#").length == 6) edit { it.copy(beamColor = 0xFF000000 or c) }
+    if (hex) ColorPickerDialog("Vlastná farba lúča", Color(s.beamColor), onDismiss = { hex = false }) { c ->
+        edit { it.copy(beamColor = c.toLongArgb()) }
         hex = false
     }
 }
@@ -709,49 +740,12 @@ private fun ClockColorRow(s: Settings) {
         Box(
             Modifier.padding(4.dp).size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable { hex = true },
             contentAlignment = Alignment.Center,
-        ) { Text("#", fontWeight = FontWeight.Bold) }
+        ) { PaletteSwatch() }
     }
     Text("A = automatická (biela, v téme Hologram tyrkysovo svietiaca)", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
-    if (hex) TextDialog("Farba písma hodín (HEX)", "#%06X".format((if (s.clockColor == 0L) 0xFFFFFFFF else s.clockColor) and 0xFFFFFF),
-        "Napr. #FFB347", onDismiss = { hex = false }) { v ->
-        val c = v.removePrefix("#").toLongOrNull(16)
-        if (c != null && v.removePrefix("#").length == 6) edit { it.copy(clockColor = 0xFF000000 or c) }
-        hex = false
-    }
-}
-
-private val POPUP_COLORS: List<Long> = listOf(
-    0xFF1C1C20, 0xFF000000, 0xFF14142A, 0xFF1E2A3A, 0xFF2A1E3A, 0xFF3A1E24,
-    0xFF1E3A2A, 0xFF3A3A3E, 0xFF5B8DEF, 0xFFE8E8EE, 0xFFFFFFFF,
-)
-
-/** Farba pozadia okien a panelov – predvoľby, vlastná HEX farba a priehľadnosť. */
-@Composable
-private fun PopupColorRow(s: Settings) {
-    var hex by remember { mutableStateOf(false) }
-    Text("Farba pozadia okien a panelov", Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
-    Text("Priečinky (okno aj panel) a Váš program", style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
-    FlowRow(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-        POPUP_COLORS.forEach { c ->
-            Box(
-                Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(Color(c))
-                    .border(if (c == s.popupColor) 3.dp else 1.dp,
-                        if (c == s.popupColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                    .clickable { edit { it.copy(popupColor = c) } },
-            )
-        }
-        Box(
-            Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { hex = true },
-            contentAlignment = Alignment.Center,
-        ) { Text("#", fontWeight = FontWeight.Bold) }
-    }
-    SliderRow("Priehľadnosť pozadia", s.popupAlpha, 0.5f..1f, 0, { "${(it * 100).roundToInt()} %" }) { v -> edit { it.copy(popupAlpha = v) } }
-    if (hex) TextDialog("Vlastná farba (HEX)", "#%06X".format(s.popupColor and 0xFFFFFF), "Napr. #202840", onDismiss = { hex = false }) { v ->
-        val c = v.removePrefix("#").toLongOrNull(16)
-        if (c != null && v.removePrefix("#").length == 6) edit { it.copy(popupColor = 0xFF000000 or c) }
+    if (hex) ColorPickerDialog("Farba písma hodín", Color(s.popupColor), onDismiss = { hex = false }) { c ->
+        edit { it.copy(popupColor = c.toLongArgb()) }
         hex = false
     }
 }
@@ -785,7 +779,7 @@ private fun NeuColorRow(s: Settings) {
             Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { hex = true },
             contentAlignment = Alignment.Center,
-        ) { Text("#", fontWeight = FontWeight.Bold) }
+        ) { PaletteSwatch() }
     }
     SliderRow("Jas pozadia", s.neuShade, -1f..1f, 0, {
         when {
@@ -794,9 +788,8 @@ private fun NeuColorRow(s: Settings) {
             else -> "tmavšie ${(-it * 100).roundToInt()} %"
         }
     }) { v -> edit { it.copy(neuShade = if (kotlin.math.abs(v) < 0.02f) 0f else v) } }
-    if (hex) TextDialog("Vlastná farba (HEX)", if (s.neuBgColor != 0L) "#%06X".format(s.neuBgColor and 0xFFFFFF) else "#", "Napr. #F3E2D0", onDismiss = { hex = false }) { v ->
-        val c = v.removePrefix("#").toLongOrNull(16)
-        if (c != null && v.removePrefix("#").length == 6) edit { it.copy(neuBgColor = 0xFF000000 or c) }
+    if (hex) ColorPickerDialog("Vlastná farba", if (s.neuBgColor != 0L) Color(s.neuBgColor) else Neu.Bg, onDismiss = { hex = false }) { c ->
+        edit { it.copy(neuBgColor = c.toLongArgb()) }
         hex = false
     }
 }
@@ -804,6 +797,8 @@ private fun NeuColorRow(s: Settings) {
 private val NEU_COLORS: List<Long> = listOf(
     0xFFF2F2F2, 0xFFEDE6DC, 0xFFF3DCC4, 0xFFF0B27A, 0xFFE58E4E, 0xFFF5D6D6, 0xFFE3D5F0,
     0xFFD6E4F5, 0xFFD3EADF, 0xFF9AA7B8, 0xFF4A5260, 0xFF3A2E26, 0xFF1F2A3A, 0xFF16181C,
+    // farby ako pri Holo kruhu
+    0xFF3ED6FF, 0xFF5B8DEF, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF64FFDA,
 )
 
 @Composable
@@ -1019,4 +1014,18 @@ fun AssistantPage(ui: LauncherUi, onClose: () -> Unit) {
             }
         }
     }
+}
+
+
+/** Dúhový krúžok – otvorí farebnú paletu. */
+@Composable
+private fun PaletteSwatch() {
+    Box(
+        Modifier.fillMaxSize().background(
+            androidx.compose.ui.graphics.Brush.sweepGradient(
+                listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+            )
+        ),
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White)) }
 }
