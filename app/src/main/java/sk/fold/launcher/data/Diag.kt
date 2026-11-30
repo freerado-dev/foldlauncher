@@ -39,7 +39,8 @@ object Diag {
     @Synchronized
     fun imeOnHome(a: Activity, state: String) {
         log("!!! KLÁVESNICA NA PLOCHE ($state)")
-        if (!enabled(a)) return
+        // Diagnostické okno je vypnuté (príčina nájdená a opravená); poistka klávesnicu len skryje.
+        return
         val now = SystemClock.uptimeMillis()
         if (now - lastShown < 15_000) return // nezahlcovať opakovanými oknami
         lastShown = now
