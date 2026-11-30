@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -312,9 +313,7 @@ fun OrbitArea(
         sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)
         sphere.project(c, R, d)
 
-        // obrys gule a drôtený model (rovník + poludníky)
-        drawCircle(Brush.radialGradient(listOf(Color.Transparent, acc.copy(alpha = 0.05f), acc.copy(alpha = 0.12f), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
-        drawCircle(acc.copy(alpha = 0.14f), R, c, style = Stroke(1f * dp))
+        // drôtený model gule (rovník + poludníky) – bez svetlého kruhu v pozadí
         val a = FloatArray(3); val b = FloatArray(3)
         for (ring in 0 until 4) {
             val seg = 64
@@ -387,7 +386,20 @@ fun OrbitArea(
         // zadné orby, potom jadro, potom predné
         var k = 0
         while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
-        drawCore(s.core, galaxy, t, c, coreR, acc)
+        // jadro (galaxia + kruh asistenta) leží v rovine gule a otáča sa spolu s ňou:
+        // rovina XY objektu premietnutá maticou otáčania → afinná transformácia plátna
+        val m = sphere.m
+        val ux = m[0]; val uy = m[3]; val vx = m[1]; val vy = m[4]
+        val tm = androidx.compose.ui.graphics.Matrix()
+        tm.values[androidx.compose.ui.graphics.Matrix.ScaleX] = ux
+        tm.values[androidx.compose.ui.graphics.Matrix.SkewX] = vx
+        tm.values[androidx.compose.ui.graphics.Matrix.SkewY] = uy
+        tm.values[androidx.compose.ui.graphics.Matrix.ScaleY] = vy
+        tm.values[androidx.compose.ui.graphics.Matrix.TranslateX] = c.x - ux * c.x - vx * c.y
+        tm.values[androidx.compose.ui.graphics.Matrix.TranslateY] = c.y - uy * c.x - vy * c.y
+        withTransform({ transform(tm) }) { drawCore(s.core, galaxy, t, c, coreR, acc) }
+        // žiariaci stred ostáva guľatý z každého uhla
+        drawCircle(Brush.radialGradient(listOf(Color.White, acc.copy(alpha = 0.6f), Color.Transparent), c, coreR * 0.14f), coreR * 0.14f, c)
         while (k < n) { drawOrb(sphere.order[k]); k++ }
     }
 }

@@ -308,7 +308,8 @@ fun OrbitRoot() {
                             Spacer(Modifier.height(8.dp))
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT, symmetric = true, minW = 200f, onCommit = commitBars) {
-                                    SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) }) { hold(PanelKind.SEARCH) }
+                                    SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) },
+                                        onUp = { dragDrawer(it) }, onUpEnd = { settle(it) }) { hold(PanelKind.SEARCH) }
                                 }
                             }
                         }

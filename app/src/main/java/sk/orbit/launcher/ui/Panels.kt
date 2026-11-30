@@ -405,11 +405,14 @@ fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, 
 }
 
 @Composable
-fun SearchPill(s: Settings, time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoice: () -> Unit, onHold: () -> Unit) {
+fun SearchPill(
+    s: Settings, time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoice: () -> Unit,
+    onUp: ((Float) -> Unit)? = null, onUpEnd: ((Float) -> Unit)? = null, onHold: () -> Unit,
+) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
     Row(
-        modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, 27.dp, s.panelAlpha).clickable(onClick = onSearch).padding(horizontal = 8.dp),
+        modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }, onUp = onUp, onUpEnd = onUpEnd).glass(acc, 27.dp, s.panelAlpha).clickable(onClick = onSearch).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!s.searchMic) Spacer(Modifier.width(8.dp))
@@ -426,7 +429,7 @@ fun SearchPill(s: Settings, time: FloatState, modifier: Modifier, onSearch: () -
         Icon(Icons.Filled.Search, null, tint = H.Dim, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         T("Hľadaj aplikáciu…", 14.sp, H.Dim, Modifier.weight(1f))
-        Hint("⌕", "všetky aplikácie")
+        Hint("↑", "všetky aplikácie")
         Spacer(Modifier.width(6.dp))
     }
 }
@@ -517,7 +520,10 @@ fun FullBox(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) { con
  * - podržanie kdekoľvek → nastavenia panelu (zvyšok dotyku sa spotrebuje, aby sa nespustil prvok pod prstom),
  * - potiahnutie zhora nadol → systémový panel notifikácií (pri posúvateľnom paneli len keď je na začiatku).
  */
-fun Modifier.holdFor(onHold: () -> Unit, onPull: (() -> Unit)? = null, canPull: () -> Boolean = { true }): Modifier = this.then(
+fun Modifier.holdFor(
+    onHold: () -> Unit, onPull: (() -> Unit)? = null, canPull: () -> Boolean = { true },
+    onUp: ((Float) -> Unit)? = null, onUpEnd: ((Float) -> Unit)? = null,
+): Modifier = this.then(
     Modifier.pointerInput(onHold) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -528,6 +534,10 @@ fun Modifier.holdFor(onHold: () -> Unit, onPull: (() -> Unit)? = null, canPull: 
             var pulled = false
             var last = down.uptimeMillis
             val startOk = canPull()
+            var upMode = false
+            var prevY = down.position.y
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
             while (true) {
                 val ev = if (!moved) withTimeoutOrNull((longMs - (last - down.uptimeMillis)).coerceAtLeast(1L)) { awaitPointerEvent(PointerEventPass.Initial) }
                 else awaitPointerEvent(PointerEventPass.Initial)
@@ -542,9 +552,26 @@ fun Modifier.holdFor(onHold: () -> Unit, onPull: (() -> Unit)? = null, canPull: 
                 }
                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                 last = ch.uptimeMillis
-                if (!ch.pressed) break
+                tracker.addPosition(ch.uptimeMillis, ch.position)
+                if (!ch.pressed) {
+                    if (upMode) onUpEnd?.invoke(tracker.calculateVelocity().y)
+                    break
+                }
                 val d = ch.position - down.position
                 if (!moved && d.getDistance() > slop) moved = true
+                // potiahnutie nahor (lišta vyhľadávania) – zoznam aplikácií ide za prstom
+                if (moved && !upMode && !pulled && onUp != null && d.y < -slop && abs(d.y) > abs(d.x)) {
+                    upMode = true
+                    onUp(d.y)
+                    prevY = ch.position.y
+                }
+                if (upMode) {
+                    val dy = ch.position.y - prevY
+                    if (dy != 0f) onUp?.invoke(dy)
+                    prevY = ch.position.y
+                    ch.consume()
+                    continue
+                }
                 if (moved && !pulled && onPull != null && startOk && d.y > pullPx && d.y > abs(d.x) * 1.4f) {
                     pulled = true
                     onPull()
