@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
@@ -42,6 +44,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -56,6 +61,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -482,12 +488,49 @@ fun FolderWindow(
             }
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
-            itemsIndexed(keys, key = { _, k -> k }) { i, k ->
-                val h = abs(k.hashCode())
-                val bubble = when (h % 5) { 3 -> H.Purple; 4 -> H.Orange; else -> acc }
-                FolderRow(k, apps.firstOrNull { it.key == k }?.let { sk.orbit.launcher.data.labelOf(it, st) } ?: "", bubble, holo, time, i, speed,
-                    notifs[k.substringBefore('/')], onClick = { onLaunch(k) }, onLong = { onLong(k) })
+        // poradie sa mení ťahaním za úchyt „═“ vpravo (ako vo Fold Launcheri)
+        val order = remember(o.id, keys) { androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(keys) } }
+        var dragKey by remember { mutableStateOf<String?>(null) }
+        var dragOff by remember { mutableFloatStateOf(0f) }
+        val dens = LocalDensity.current
+        val rowPx = with(dens) { 76.dp.toPx() }
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = dragKey == null).padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+            order.forEachIndexed { i, k ->
+                key(k) {
+                    val h = abs(k.hashCode())
+                    val bubble = when (h % 5) { 3 -> H.Purple; 4 -> H.Orange; else -> acc }
+                    val dragging = dragKey == k
+                    val handle = Modifier.pointerInput(k) {
+                        detectDragGestures(
+                            onDragStart = { dragKey = k; dragOff = 0f; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                            onDragEnd = {
+                                dragKey = null; dragOff = 0f
+                                // ulož nové poradie (neinštalované aplikácie ostanú na konci)
+                                val cur = sk.orbit.launcher.data.Store.orbs.value.firstOrNull { it.id == o.id }
+                                if (cur != null) sk.orbit.launcher.data.Store.saveOrb(cur.copy(apps = order.toList() + cur.apps.filter { it !in order }))
+                            },
+                            onDragCancel = { dragKey = null; dragOff = 0f },
+                        ) { ch, d ->
+                            ch.consume()
+                            dragOff += d.y
+                            val idx = order.indexOf(k)
+                            if (dragOff > rowPx / 2 && idx < order.size - 1) { order.removeAt(idx); order.add(idx + 1, k); dragOff -= rowPx }
+                            else if (dragOff < -rowPx / 2 && idx > 0) { order.removeAt(idx); order.add(idx - 1, k); dragOff += rowPx }
+                        }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().height(76.dp)
+                            .zIndex(if (dragging) 1f else 0f)
+                            .graphicsLayer { if (dragging) { translationY = dragOff; scaleX = 1.02f; scaleY = 1.02f } }
+                            .then(if (dragging) Modifier.background(acc.copy(alpha = 0.10f), RoundedCornerShape(18.dp)) else Modifier),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        FolderRow(k, apps.firstOrNull { it.key == k }?.let { sk.orbit.launcher.data.labelOf(it, st) } ?: "", bubble, holo, time, i, speed,
+                            notifs[k.substringBefore('/')], handle, onClick = { onLaunch(k) }, onLong = { onLong(k) })
+                    }
+                }
             }
         }
     }
@@ -502,7 +545,7 @@ fun itemsText(n: Int) = when (n) {
 /** Riadok aplikácie v okne priečinka – svietiaca bublina s ikonou, celý názov a text notifikácie. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderRow(k: String, label: String, col: Color, holo: Boolean, time: FloatState, i: Int, speed: Float, n: sk.orbit.launcher.data.NotifInfo?, onClick: () -> Unit, onLong: () -> Unit) {
+private fun FolderRow(k: String, label: String, col: Color, holo: Boolean, time: FloatState, i: Int, speed: Float, n: sk.orbit.launcher.data.NotifInfo?, handle: Modifier, onClick: () -> Unit, onLong: () -> Unit) {
     val st by sk.orbit.launcher.data.Store.settings.collectAsState()
     val ic = rememberIcon(k)
     Row(
@@ -526,6 +569,10 @@ private fun FolderRow(k: String, label: String, col: Color, holo: Boolean, time:
             if (st.notifText && n != null && n.line.isNotBlank()) androidx.compose.material3.Text(
                 n.line, color = H.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        // úchyt na zmenu poradia
+        Box(handle.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(Icons.Filled.DragHandle, "Presunúť", tint = H.Dim, modifier = Modifier.size(22.dp))
         }
     }
 }

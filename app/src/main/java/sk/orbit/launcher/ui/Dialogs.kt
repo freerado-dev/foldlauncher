@@ -589,7 +589,7 @@ fun SettingsScreen(
 
                 Section("Launcher")
                 MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
-                MenuRow(Icons.Filled.Workspaces, "Obnoviť predvolené orby", danger = true) { confirmReset = true }
+                MenuRow(Icons.Filled.Workspaces, "Obnoviť orby podľa Fold Launchera", danger = true) { confirmReset = true }
                 Spacer(Modifier.height(10.dp))
                 T("Orbit Launcher · ťahaj prstom = otáčanie gule orbov · podrž prázdne miesto = pridať orb · podrž orb = menu · ťukni na jadro = hlasový asistent · ťukni do vyhľadávania = všetky aplikácie",
                     11.sp, H.Faint, Modifier.padding(6.dp), lines = 4)
@@ -598,7 +598,7 @@ fun SettingsScreen(
     }
     if (showHidden) HiddenAppsDialog { showHidden = false }
     if (confirmReset) HoloDialog({ confirmReset = false }, 380.dp) {
-        DialogTitle("Obnoviť orby?", "Tvoje orby a priečinky sa nahradia predvolenými.")
+        DialogTitle("Obnoviť orby?", "Orby sa nahradia priečinkami Ai grafika, Smart home, Práca, Financie, Socky a aplikáciami Galéria, Fotoaparát, Brave, Telefón.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassButton("Zrušiť", modifier = Modifier.weight(1f)) { confirmReset = false }
             GlassButton("Obnoviť", primary = true, modifier = Modifier.weight(1f)) { confirmReset = false; onResetOrbs() }

@@ -104,7 +104,8 @@ object Apps {
         Handler(Looper.getMainLooper()).post {
             list.value = out
             loaded.value = true
-            if (!Store.settings.value.initialized) createDefaults(out)
+            if (Store.settings.value.presetV < 1) applyPreset(out)
+            else if (!Store.settings.value.initialized) createDefaults(out)
         }
     }
 
@@ -160,6 +161,42 @@ object Apps {
                 d.toBitmap(ICON_PX, ICON_PX).asImageBitmap()
             }.getOrNull()?.also { icons.put(key, it) }
         }
+    }
+
+    /**
+     * Rozloženie podľa videa z Fold Launchera: 5 priečinkov a 4 aplikácie, v rovnakom poradí.
+     * Aplikácie sa hľadajú podľa názvu (presná zhoda, potom začiatok, potom časť názvu).
+     */
+    private fun applyPreset(all: List<AppInfo>) {
+        val pool = all.filter { !it.work }
+        val used = HashSet<String>()
+        val missing = ArrayList<String>()
+        fun find(name: String): String? {
+            val n = norm(name)
+            val free = pool.filter { it.key !in used }
+            val a = free.firstOrNull { norm(it.label) == n }
+                ?: free.firstOrNull { norm(it.label).startsWith(n) }
+                ?: free.firstOrNull { norm(it.label).contains(n) }
+            if (a == null) missing += name else used += a.key
+            return a?.key
+        }
+        fun folder(name: String, vararg apps: String) = Orb(folder = true, name = name, apps = apps.mapNotNull { find(it) })
+        val orbs = listOf(
+            folder("Ai grafika", "Notebook", "ChatGPT", "Gemini", "Claude", "Lumo", "Flow", "Edits", "Canva", "Kreatívne štúdio",
+                "Comet", "Copilot", "DistroKid", "Discord"),
+            folder("Smart home", "Home", "Xiaomi Home", "Yeelight", "SmartThings", "Meross", "HomeByMe", "Find", "Feiyu ON",
+                "FeiyuCam", "DJI Fly"),
+            folder("Práca", "FoldMail", "Poznámky z Keepu", "Kalendár", "Files", "Fold Files", "Proton Mail", "Dokumenty", "Excel",
+                "Word", "Tabuľky", "Prekladač", "DeepL", "All Document Reader"),
+            folder("Financie", "MetaTrader 4", "MetaTrader 5", "XM", "Trading 212", "Revolut", "N26", "Proton Pass", "Peňaženka",
+                "Binance", "Bitwarden", "Coinomi", "Wise", "Wallet", "Skrill"),
+            folder("Socky", "Instagram", "Facebook", "Messenger", "Viber", "WhatsApp", "Správy"),
+        ) + listOf("Galéria", "Fotoaparát", "Brave", "Telefón").mapNotNull { n -> find(n)?.let { Orb(app = it) } }
+        Store.setOrbs(orbs)
+        Store.update { it.copy(presetV = 1, initialized = true) }
+        val msg = if (missing.isEmpty()) "Orby nastavené podľa Fold Launchera"
+        else "Orby nastavené. Nenašli sa: " + missing.joinToString(", ")
+        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
     }
 
     /** Prvé spustenie: pár orbov s bežnými aplikáciami a priečinkami. */

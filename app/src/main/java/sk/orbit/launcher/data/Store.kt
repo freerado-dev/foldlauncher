@@ -78,6 +78,7 @@ data class Settings(
     val recentCount: Int = 7,
     val searchMic: Boolean = true,
     // mriežka pri zmene veľkosti panelov
+    val presetV: Int = 0,
     val clockApp: String = "",
     val weatherApp: String = "",
     val badges: Boolean = true,
@@ -112,6 +113,7 @@ data class Layout(
     val rightW: Float = 0f, val rightH: Float = 0f,
     val topW: Float = 0f, val topH: Float = 0f,
     val barsW: Float = 0f,
+    val topX: Float = 0f, val barsX: Float = 0f,
 )
 
 /** Kľúče profilov rozloženia. */
@@ -147,7 +149,7 @@ object Store {
             layouts.value = o.keys().asSequence().associateWith { k ->
                 val j = o.getJSONObject(k)
                 fun f(n: String, d: Float) = j.optDouble(n, d.toDouble()).toFloat()
-                Layout(f("spread", 1.3f), f("leftW", 0f), f("leftH", 0f), f("rightW", 0f), f("rightH", 0f), f("topW", 0f), f("topH", 0f), f("barsW", 0f))
+                Layout(f("spread", 1.3f), f("leftW", 0f), f("leftH", 0f), f("rightW", 0f), f("rightH", 0f), f("topW", 0f), f("topH", 0f), f("barsW", 0f), f("topX", 0f), f("barsX", 0f))
             }
         }
         runCatching {
@@ -171,7 +173,8 @@ object Store {
         layouts.value.forEach { (k, l) ->
             o.put(k, JSONObject().put("spread", l.spread.toDouble()).put("leftW", l.leftW.toDouble()).put("leftH", l.leftH.toDouble())
                 .put("rightW", l.rightW.toDouble()).put("rightH", l.rightH.toDouble()).put("topW", l.topW.toDouble())
-                .put("topH", l.topH.toDouble()).put("barsW", l.barsW.toDouble()))
+                .put("topH", l.topH.toDouble()).put("barsW", l.barsW.toDouble())
+                .put("topX", l.topX.toDouble()).put("barsX", l.barsX.toDouble()))
         }
         prefs.edit().putString("layouts", o.toString()).apply()
     }
@@ -268,7 +271,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("presetV", s.presetV).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -313,6 +316,7 @@ object Store {
             ptChips = j.optBoolean("ptChips", d.ptChips),
             recentCount = j.optInt("recentCount", d.recentCount),
             searchMic = j.optBoolean("searchMic", d.searchMic),
+            presetV = j.optInt("presetV", 0),
             clockApp = j.optString("clockApp", ""),
             weatherApp = j.optString("weatherApp", ""),
             badges = j.optBoolean("badges", d.badges),

@@ -294,20 +294,20 @@ fun OrbitRoot() {
                     }
                     val stageZ = if (editMode) 0f else 1f
                     if (editMode) GridOverlay(s, Modifier.fillMaxSize())
-                    val commitBars = { w: Float, _: Float -> Store.editLayout(profile) { it.copy(barsW = w) } }
+                    val commitBars = { w: Float, _: Float, x: Float -> Store.editLayout(profile) { it.copy(barsW = w, barsX = x) } }
                     val bars: @Composable () -> Unit = {
                         if (s.recentBar) {
                             Spacer(Modifier.height(8.dp))
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT, symmetric = true, minW = 200f, onCommit = commitBars) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT or Edge.LEFT, xDp = lay.barsX, movable = true, minW = 160f, onCommit = commitBars) {
                                     RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
                                 }
                             }
                         }
                         if (s.searchBar) {
                             Spacer(Modifier.height(8.dp))
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT, symmetric = true, minW = 200f, onCommit = commitBars) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT or Edge.LEFT, xDp = lay.barsX, movable = true, minW = 160f, onCommit = commitBars) {
                                     SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) },
                                         onUp = { dragDrawer(it) }, onUpEnd = { settle(it) }) { hold(PanelKind.SEARCH) }
                                 }
@@ -321,7 +321,7 @@ fun OrbitRoot() {
                             Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
                                 if (s.leftPanel) {
                                     ResizeBox(editMode, s, lay.leftW, lay.leftH, panelW, null, Edge.RIGHT or Edge.BOTTOM, minW = 160f,
-                                        onCommit = { w, h -> Store.editLayout(profile) { it.copy(leftW = w, leftH = h) } }) {
+                                        onCommit = { w, h, _ -> Store.editLayout(profile) { it.copy(leftW = w, leftH = h) } }) {
                                         LeftPanel(s, data, time, Modifier.fillMaxSize(), askCalendar) { hold(PanelKind.LEFT) }
                                     }
                                     Spacer(Modifier.width(10.dp))
@@ -333,7 +333,7 @@ fun OrbitRoot() {
                                 if (s.rightPanel) {
                                     Spacer(Modifier.width(10.dp))
                                     ResizeBox(editMode, s, lay.rightW, lay.rightH, panelW, null, Edge.LEFT or Edge.BOTTOM, minW = 160f,
-                                        onCommit = { w, h -> Store.editLayout(profile) { it.copy(rightW = w, rightH = h) } }) {
+                                        onCommit = { w, h, _ -> Store.editLayout(profile) { it.copy(rightW = w, rightH = h) } }) {
                                         RightPanel(s, data, time, Modifier.fillMaxSize()) { hold(PanelKind.RIGHT) }
                                     }
                                 }
@@ -342,10 +342,10 @@ fun OrbitRoot() {
                     } else {
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp)) {
                             if (s.topWidget) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    ResizeBox(editMode, s, lay.topW, lay.topH, null, Dp.Unspecified, Edge.RIGHT or Edge.BOTTOM, symmetric = true,
-                                        minW = 200f, minH = 60f,
-                                        onCommit = { w, h -> Store.editLayout(profile) { it.copy(topW = w, topH = h) } }) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                    ResizeBox(editMode, s, lay.topW, lay.topH, null, Dp.Unspecified, Edge.RIGHT or Edge.LEFT or Edge.BOTTOM,
+                                        xDp = lay.topX, movable = true, minW = 160f, minH = 60f,
+                                        onCommit = { w, h, x -> Store.editLayout(profile) { it.copy(topW = w, topH = h, topX = x) } }) {
                                         PortraitTop(s, data, time, if (lay.topH > 0f) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
                                             { ov = Ov.Settings }, askCalendar) { hold(PanelKind.PORTRAIT_TOP) }
                                     }
@@ -439,8 +439,7 @@ private fun Overlays(
         Ov.Settings -> SettingsScreen(
             profile, close, askCalendar, askLocation, makeDefault,
             onResetOrbs = {
-                Store.setOrbs(emptyList())
-                Store.update { it.copy(initialized = false) }
+                Store.update { it.copy(presetV = 0) }
                 Apps.reload()
             },
             onEditLayout = { set(Ov.None); onEditLayout() },

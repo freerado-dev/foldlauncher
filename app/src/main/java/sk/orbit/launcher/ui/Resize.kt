@@ -73,9 +73,9 @@ object Edge {
 @Composable
 fun ResizeBox(
     edit: Boolean, s: Settings, wDp: Float, hDp: Float, defW: Dp?, defH: Dp?, edges: Int,
-    modifier: Modifier = Modifier, symmetric: Boolean = false,
+    modifier: Modifier = Modifier, xDp: Float = 0f, movable: Boolean = false,
     minW: Float = 120f, maxW: Float = 1400f, minH: Float = 48f, maxH: Float = 1400f,
-    onCommit: (w: Float, h: Float) -> Unit,
+    onCommit: (w: Float, h: Float, x: Float) -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val acc = LocalAccent.current
@@ -83,13 +83,23 @@ fun ResizeBox(
     var measured by remember { mutableStateOf(IntSize.Zero) }
     var liveW by remember { mutableStateOf<Float?>(null) }
     var liveH by remember { mutableStateOf<Float?>(null) }
+    var liveX by remember { mutableStateOf<Float?>(null) }
     val commit by rememberUpdatedState(onCommit)
     val curW = liveW ?: if (wDp > 0f) wDp else null
     val curH = liveH ?: if (hDp > 0f) hDp else null
+    val curX = liveX ?: xDp
     fun measuredW() = with(dens) { measured.width.toDp().value }
     fun measuredH() = with(dens) { measured.height.toDp().value }
     fun snap(v: Float) = if (s.snapGrid) (v / s.gridStep).roundToInt() * s.gridStep else v
+    fun done() {
+        val w = liveW?.let { snap(it).coerceIn(minW, maxW) } ?: wDp
+        val h = liveH?.let { snap(it).coerceIn(minH, maxH) } ?: hDp
+        val x = liveX?.let { snap(it) } ?: xDp
+        liveW = null; liveH = null; liveX = null
+        commit(w, h, x)
+    }
     val sizeMod = Modifier
+        .then(if (movable && curX != 0f) Modifier.offset(x = curX.dp) else Modifier)
         .then(if (curW != null) Modifier.width(curW.dp) else if (defW != null) Modifier.width(defW) else Modifier.fillMaxWidth())
         .then(
             when {
@@ -108,25 +118,53 @@ fun ResizeBox(
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
                 )
             }
-            Box(
+            // stredný štítok: rozmery; pri posúvateľnom prvku ním chytíš a presunieš celý widget do strany
+            val moveMod = if (movable) Modifier.pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { liveX = xDp; if (wDp <= 0f) liveW = measuredW() },
+                    onDragEnd = { done() },
+                    onDragCancel = { liveW = null; liveX = null },
+                ) { ch, d -> ch.consume(); liveX = (liveX ?: xDp) + d.x / density }
+            } else Modifier
+            Row(
                 Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp)).background(Color(0xCC020809))
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) { T("${measuredW().roundToInt()} × ${measuredH().roundToInt()}", 12.sp, H.Text, weight = FontWeight.Medium) }
-            fun dragW(sign: Float) = Modifier.pointerInput(sign) {
+                    .then(if (movable) Modifier.border(1.dp, acc.copy(alpha = 0.7f), RoundedCornerShape(10.dp)) else Modifier)
+                    .then(moveMod)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (movable) { T("⟷", 14.sp, acc, weight = FontWeight.Bold); Spacer(Modifier.width(8.dp)) }
+                T("${measuredW().roundToInt()} × ${measuredH().roundToInt()}", 12.sp, H.Text, weight = FontWeight.Medium)
+            }
+            // pravý okraj: mení šírku doprava; ľavý okraj: posúva ľavú hranu (šírka + poloha)
+            val dragRight = Modifier.pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { liveW = measuredW() },
-                    onDragEnd = { val w = snap(liveW ?: measuredW()).coerceIn(minW, maxW); liveW = null; commit(w, if (hDp > 0f) hDp else 0f) },
+                    onDragEnd = { done() },
                     onDragCancel = { liveW = null },
                 ) { ch, d ->
                     ch.consume()
-                    val dx = d.x / density * sign * (if (symmetric) 2f else 1f)
-                    liveW = ((liveW ?: measuredW()) + dx).coerceIn(minW, maxW)
+                    liveW = ((liveW ?: measuredW()) + d.x / density).coerceIn(minW, maxW)
+                }
+            }
+            val dragLeft = Modifier.pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { liveW = measuredW(); liveX = xDp },
+                    onDragEnd = { done() },
+                    onDragCancel = { liveW = null; liveX = null },
+                ) { ch, d ->
+                    ch.consume()
+                    val dx = d.x / density
+                    val w0 = liveW ?: measuredW()
+                    val nw = (w0 - dx).coerceIn(minW, maxW)
+                    if (movable) liveX = (liveX ?: xDp) + (w0 - nw)
+                    liveW = nw
                 }
             }
             val dragH = Modifier.pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { liveH = measuredH() },
-                    onDragEnd = { val h = snap(liveH ?: measuredH()).coerceIn(minH, maxH); liveH = null; commit(if (wDp > 0f) wDp else 0f, h) },
+                    onDragEnd = { done() },
                     onDragCancel = { liveH = null },
                 ) { ch, d ->
                     ch.consume()
@@ -134,8 +172,8 @@ fun ResizeBox(
                 }
             }
             // úchyty sú vnútri panelu a mimo systémového gesta „späť“ pri okraji displeja
-            if ((edges and Edge.RIGHT) != 0) Handle(Modifier.align(Alignment.CenterEnd).offset(x = (-30).dp).systemGestureExclusion().then(dragW(1f)), true)
-            if ((edges and Edge.LEFT) != 0) Handle(Modifier.align(Alignment.CenterStart).offset(x = 30.dp).systemGestureExclusion().then(dragW(-1f)), true)
+            if ((edges and Edge.RIGHT) != 0) Handle(Modifier.align(Alignment.CenterEnd).offset(x = (-30).dp).systemGestureExclusion().then(dragRight), true)
+            if ((edges and Edge.LEFT) != 0) Handle(Modifier.align(Alignment.CenterStart).offset(x = 30.dp).systemGestureExclusion().then(dragLeft), true)
             if ((edges and Edge.BOTTOM) != 0) Handle(Modifier.align(Alignment.BottomCenter).offset(y = 10.dp).then(dragH), false)
         }
     }
