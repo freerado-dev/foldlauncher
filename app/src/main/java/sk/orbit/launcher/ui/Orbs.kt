@@ -134,6 +134,7 @@ fun OrbitArea(
                 )
             }
         ) {
+            if (size.width < 2f || size.height < 2f) return@Canvas
             val t = time.floatValue * s.speed
             val tr = if (s.rotateOrbs) t else 0f
             val dp = density

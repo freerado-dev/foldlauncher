@@ -58,6 +58,7 @@ fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Mo
     Canvas(modifier) {
         val t = time.floatValue
         val w = size.width; val h = size.height
+        if (w < 2f || h < 2f) return@Canvas
         drawRect(Brush.verticalGradient(listOf(H.Bg, H.Bg2, H.Bg)))
         // hmlovina
         drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent), Offset(w * 0.5f, h * 0.5f), maxOf(w, h) * 0.55f))
