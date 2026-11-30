@@ -118,6 +118,7 @@ fun AppDrawer(
     val apps by Apps.list.collectAsState()
     val usage by Store.usage.collectAsState()
     val history by Store.history.collectAsState()
+    val notifs by sk.orbit.launcher.data.Badges.state.collectAsState()
     val usageKey = if (s.drawerSort == DrawerSort.USAGE) usage else null
     val all = remember(apps, s.hidden, s.renames, s.showWork, s.drawerSort, usageKey) {
         val coll = Collator.getInstance()
@@ -249,7 +250,7 @@ fun AppDrawer(
                 }
                 itemsIndexed(visible, key = { _, e -> e.app.key }) { i, e ->
                     val firstOfLetter = query.isBlank() && s.drawerSort == DrawerSort.ALPHA && (i == 0 || visible[i - 1].letter != e.letter)
-                    DrawerEntry(e, s, list, if (list && firstOfLetter) e.letter else null, visible.firstOrNull()?.letter,
+                    DrawerEntry(e, s, list, if (list && firstOfLetter) e.letter else null, visible.firstOrNull()?.letter, notifs[e.app.pkg],
                         { onLaunch(e.app) }, { onLong(e.app) })
                 }
                 if (query.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -293,7 +294,7 @@ fun AppIcon(a: AppInfo, sizeDp: Float, s: Settings) {
 }
 
 @Composable
-private fun DrawerEntry(e: Entry, s: Settings, list: Boolean, letter: String?, firstLetter: String?, onClick: () -> Unit, onLong: () -> Unit) {
+private fun DrawerEntry(e: Entry, s: Settings, list: Boolean, letter: String?, firstLetter: String?, n: sk.orbit.launcher.data.NotifInfo?, onClick: () -> Unit, onLong: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val acc = LocalAccent.current
     val mod = Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(
@@ -308,13 +309,23 @@ private fun DrawerEntry(e: Entry, s: Settings, list: Boolean, letter: String?, f
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(letter ?: "", Modifier.width(36.dp), textAlign = TextAlign.Center, color = acc, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-            AppIcon(e.app, s.drawerIconSize, s)
+            Box {
+                AppIcon(e.app, s.drawerIconSize, s)
+                if (s.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp))
+            }
             Spacer(Modifier.width(14.dp))
-            Text(e.label, color = H.Text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text(e.label, color = H.Text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (s.notifText && n != null && n.line.isNotBlank())
+                    Text(n.line, color = H.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     } else {
         Column(mod.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIcon(e.app, s.drawerIconSize, s)
+            Box {
+                AppIcon(e.app, s.drawerIconSize, s)
+                if (s.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp))
+            }
             Spacer(Modifier.height(4.dp))
             Text(e.label, color = H.Text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp))

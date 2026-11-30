@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sk.orbit.launcher.data.Apps
 import sk.orbit.launcher.data.Orb
+import sk.orbit.launcher.data.Badges
+import sk.orbit.launcher.data.CoreStyle
 import sk.orbit.launcher.data.Settings
 import sk.orbit.launcher.data.rememberIcon
 import kotlin.math.PI
@@ -223,7 +225,27 @@ fun OrbitArea(
     val labels = remember(orbs, apps, s.renames) {
         orbs.map { o ->
             val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.let { sk.orbit.launcher.data.labelOf(it, s) } ?: if (o.folder) "Priečinok" else "Aplikácia" }
-            tm.measure(if (o.folder) "$name · ${o.apps.size}" else name, TextStyle(color = H.Text, fontSize = 11.sp))
+            tm.measure(name, TextStyle(color = H.Text, fontSize = 11.sp))
+        }
+    }
+    // notifikácie: počet na odznaku a krátky text pod orbom
+    val notifs by Badges.state.collectAsState()
+    val dens = LocalDensity.current
+    val badgeData = remember(orbs, notifs, apps, s.badges, s.notifText, s.renames) {
+        orbs.map { o ->
+            val keys = if (o.folder) o.apps else listOfNotNull(o.app)
+            val (count, best) = Badges.forKeys(keys, notifs)
+            val countL = if (s.badges && count > 0) tm.measure(if (count > 99) "99+" else "$count",
+                TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)) else null
+            val line = if (s.notifText && best != null) {
+                val (k, n) = best
+                val txt = if (o.folder) (apps.firstOrNull { it.key == k }?.let { sk.orbit.launcher.data.labelOf(it, s) } ?: "") + ": " + n.line else n.line
+                if (txt.isBlank()) null else tm.measure(
+                    txt, TextStyle(color = H.Text, fontSize = 10.sp), overflow = TextOverflow.Ellipsis, maxLines = 1,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = with(dens) { 150.dp.roundToPx() }),
+                )
+            } else null
+            countL to line
         }
     }
     val cur by rememberUpdatedState(orbs)
@@ -308,12 +330,17 @@ fun OrbitArea(
         val baseR = (radius - d * 0.62f - labelH * 0.5f).coerceAtLeast(50f * dp)
         // rozostup z nastavení – guľa môže presahovať aj nad bočné panely
         val R = baseR * spread
-        val coreR = baseR * 0.46f
-        geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = coreR
+        val galaxyOn = s.core == CoreStyle.GALAXY || s.core == CoreStyle.GALAXY_RING
+        val ringOn = s.core != CoreStyle.GALAXY
+        val galR = R * 0.72f
+        val coreR = if (galaxyOn) baseR * 0.3f else baseR * 0.46f
+        geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = if (ringOn) coreR else baseR * 0.25f
         sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)
         sphere.project(c, R, d)
 
-        // drôtený model gule (rovník + poludníky) – bez svetlého kruhu v pozadí
+        // jemná hmlovina vo vnútri gule (bez obrysu)
+        drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = 0.03f), acc.copy(alpha = 0.06f), acc.copy(alpha = 0.10f), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
+        // drôtený model gule (rovník + poludníky)
         val a = FloatArray(3); val b = FloatArray(3)
         for (ring in 0 until 4) {
             val seg = 64
@@ -375,31 +402,42 @@ fun OrbitArea(
                         dstSize = IntSize(isz.toInt(), isz.toInt()), alpha = fade, colorFilter = filter)
                 }
             }
-            // popisok nad orbom
+            val la = ((f - 0.3f) / 0.7f).coerceIn(0f, 1f)
+            // odznak s počtom notifikácií
+            val (countL, line) = badgeData.getOrNull(i) ?: (null to null)
+            if (countL != null) {
+                val bh = 18f * dp * (0.75f + 0.25f * f)
+                val bw = maxOf(bh, countL.size.width + 9f * dp)
+                val bc = Offset(p.x + rr * 0.72f, p.y - rr * 0.72f)
+                drawRoundRect(Color.White.copy(alpha = fade), Offset(bc.x - bw / 2 - 1.5f * dp, bc.y - bh / 2 - 1.5f * dp),
+                    Size(bw + 3f * dp, bh + 3f * dp), androidx.compose.ui.geometry.CornerRadius(bh))
+                drawRoundRect(Color(0xFFFF3B30).copy(alpha = fade), Offset(bc.x - bw / 2, bc.y - bh / 2), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bh))
+                drawText(countL, topLeft = Offset(bc.x - countL.size.width / 2f, bc.y - countL.size.height / 2f), alpha = fade)
+            }
             if (f > 0.3f) {
+                // krátky text poslednej notifikácie pod orbom
+                if (line != null) {
+                    val tl = Offset(p.x - line.size.width / 2f, p.y + rr + 4f * dp)
+                    drawRoundRect(Color(0xB0020809).copy(alpha = 0.7f * la), Offset(tl.x - 6f * dp, tl.y - 2f * dp),
+                        Size(line.size.width + 12f * dp, line.size.height + 4f * dp), androidx.compose.ui.geometry.CornerRadius(8f * dp))
+                    drawText(line, topLeft = tl, alpha = la)
+                }
+                // popisok nad orbom
                 val l = labels.getOrNull(i) ?: return
-                drawText(l, topLeft = Offset(p.x - l.size.width / 2f, p.y - rr - l.size.height - 3f * dp),
-                    alpha = ((f - 0.3f) / 0.7f).coerceIn(0f, 1f))
+                drawText(l, topLeft = Offset(p.x - l.size.width / 2f, p.y - rr - l.size.height - 3f * dp), alpha = la)
             }
         }
 
-        // zadné orby, potom jadro, potom predné
+        // poradie podľa hĺbky: zadná polovica galaxie, zadné orby, predná polovica galaxie, kruh, predné orby
+        if (galaxyOn) {
+            galaxy.prepare(t, c, galR, sphere.m)
+            drawGalaxy3D(galaxy, false, t, c, galR, acc)
+        }
         var k = 0
         while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
-        // jadro (galaxia + kruh asistenta) leží v rovine gule a otáča sa spolu s ňou:
-        // rovina XY objektu premietnutá maticou otáčania → afinná transformácia plátna
-        val m = sphere.m
-        val ux = m[0]; val uy = m[3]; val vx = m[1]; val vy = m[4]
-        val tm = androidx.compose.ui.graphics.Matrix()
-        tm.values[androidx.compose.ui.graphics.Matrix.ScaleX] = ux
-        tm.values[androidx.compose.ui.graphics.Matrix.SkewX] = vx
-        tm.values[androidx.compose.ui.graphics.Matrix.SkewY] = uy
-        tm.values[androidx.compose.ui.graphics.Matrix.ScaleY] = vy
-        tm.values[androidx.compose.ui.graphics.Matrix.TranslateX] = c.x - ux * c.x - vx * c.y
-        tm.values[androidx.compose.ui.graphics.Matrix.TranslateY] = c.y - uy * c.x - vy * c.y
-        withTransform({ transform(tm) }) { drawCore(s.core, galaxy, t, c, coreR, acc) }
-        // žiariaci stred ostáva guľatý z každého uhla
-        drawCircle(Brush.radialGradient(listOf(Color.White, acc.copy(alpha = 0.6f), Color.Transparent), c, coreR * 0.14f), coreR * 0.14f, c)
+        if (galaxyOn) drawGalaxy3D(galaxy, true, t, c, galR, acc)
+        // kruh hlasového asistenta – v strede, vždy čelom, len animovaný (neotáča sa s guľou)
+        if (ringOn) drawCoreRing(s.core, t, c, coreR, acc)
         while (k < n) { drawOrb(sphere.order[k]); k++ }
     }
 }
@@ -415,6 +453,7 @@ fun FolderWindow(
     val acc = accentOf(o.color, global)
     val apps by Apps.list.collectAsState()
     val keys = o.apps.filter { k -> apps.any { it.key == k } }
+    val notifs by Badges.state.collectAsState()
     Column(
         modifier
             .background(Color(0xC0030A0C), RoundedCornerShape(26.dp))
@@ -465,7 +504,7 @@ fun FolderWindow(
                                     },
                                 contentAlignment = Alignment.TopCenter,
                             ) {
-                                Bubble(k, apps.firstOrNull { it.key == k }?.label ?: "", bubble, holo, time, i, speed,
+                                Bubble(k, apps.firstOrNull { it.key == k }?.label ?: "", bubble, holo, time, i, speed, notifs[k.substringBefore('/')],
                                     onClick = { onLaunch(k) }, onLong = { onLong(k) })
                             }
                         }
@@ -484,7 +523,8 @@ fun itemsText(n: Int) = when (n) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(k: String, label: String, col: Color, holo: Boolean, time: FloatState, i: Int, speed: Float, onClick: () -> Unit, onLong: () -> Unit) {
+private fun Bubble(k: String, label: String, col: Color, holo: Boolean, time: FloatState, i: Int, speed: Float, n: sk.orbit.launcher.data.NotifInfo?, onClick: () -> Unit, onLong: () -> Unit) {
+    val st by sk.orbit.launcher.data.Store.settings.collectAsState()
     val ic = rememberIcon(k)
     Column(
         Modifier
@@ -502,8 +542,13 @@ private fun Bubble(k: String, label: String, col: Color, holo: Boolean, time: Fl
                 drawCircle(col.copy(alpha = 0.45f), r * 0.72f, center, style = Stroke(1f * density))
             }
             if (ic != null) Image(ic, null, Modifier.size(42.dp).clip(CircleShape), colorFilter = if (holo) holoFilter(col) else null)
+            if (st.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
         }
         Text2(label)
+        if (st.notifText && n != null && n.line.isNotBlank()) androidx.compose.material3.Text(
+            n.line, color = H.Dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp),
+        )
     }
 }
 

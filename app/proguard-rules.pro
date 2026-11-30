@@ -1,2 +1,3 @@
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
+-keep class sk.orbit.launcher.data.BadgeService { *; }

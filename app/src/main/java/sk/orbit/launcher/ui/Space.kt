@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -61,9 +62,10 @@ fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Mo
         if (w < 2f || h < 2f) return@Canvas
         drawRect(Brush.verticalGradient(listOf(H.Bg, H.Bg2, H.Bg)))
         // hmlovina
-        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent), Offset(w * 0.5f, h * 0.5f), maxOf(w, h) * 0.55f))
-        drawCircle(Brush.radialGradient(listOf(H.Purple.copy(alpha = 0.05f), Color.Transparent), Offset(w * 0.18f, h * 0.2f), maxOf(w, h) * 0.4f))
-        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.05f), Color.Transparent), Offset(w * 0.85f, h * 0.85f), maxOf(w, h) * 0.4f))
+        // hmlovina – kreslí sa cez celú plochu (bez ostrého okraja)
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.08f), Color.Transparent), Offset(w * 0.5f, h * 0.5f), maxOf(w, h) * 0.6f))
+        drawRect(Brush.radialGradient(listOf(H.Purple.copy(alpha = 0.05f), Color.Transparent), Offset(w * 0.18f, h * 0.2f), maxOf(w, h) * 0.4f))
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.05f), Color.Transparent), Offset(w * 0.85f, h * 0.85f), maxOf(w, h) * 0.4f))
         // hviezdy
         val counts = IntArray(4)
         for (i in stars.x.indices) {
@@ -96,57 +98,113 @@ fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Mo
 
 // ======================= JADRO – GALAXIA =======================
 
+/**
+ * 3D galaxia – disk so špirálovými ramenami, hrúbkou a guľatým jadrom (výduť).
+ * Body sú v priestore, otáčajú sa okolo osi disku a celý disk sa natáča spolu s guľou orbov.
+ */
 class Galaxy(n: Int) {
-    val r = FloatArray(n); val a0 = FloatArray(n); val w = FloatArray(n); val layer = IntArray(n)
-    internal val layers = Array(4) { PointLayer(n) }
+    private val r = FloatArray(n); private val a0 = FloatArray(n); private val w = FloatArray(n)
+    private val hh = FloatArray(n); private val layer = IntArray(n)
+    // 4 farby × 2 hĺbky (vzadu / vpredu)
+    internal val layers = Array(8) { PointLayer(n) }
+    internal val counts = IntArray(8)
+    private val tilt = 1.05f
+    private val ct = cos(tilt); private val st = sin(tilt)
+    // osi disku v priestore (pre hmlu a prstence)
+    val ax = FloatArray(3); val az = FloatArray(3)
+
     init {
         val rnd = Random(42)
+        fun gauss() = (rnd.nextFloat() + rnd.nextFloat() + rnd.nextFloat() - 1.5f) / 1.5f
         for (i in 0 until n) {
-            val bulge = rnd.nextFloat() < 0.22f
-            val rr = if (bulge) rnd.nextFloat().pow(1.8f) * 0.3f else 0.12f + rnd.nextFloat().pow(0.9f) * 0.88f
+            val bulge = rnd.nextFloat() < 0.24f
+            val rr = if (bulge) rnd.nextFloat().pow(1.6f) * 0.28f else 0.1f + rnd.nextFloat().pow(0.85f) * 0.9f
             val arm = rnd.nextInt(3)
-            val noise = (rnd.nextFloat() + rnd.nextFloat() - 1f) * (if (bulge) 3.2f else 0.55f)
+            val noise = gauss() * (if (bulge) 3.2f else 0.5f)
             r[i] = rr
-            a0[i] = arm * TAU / 3f + rr * 5.2f + noise
+            a0[i] = arm * TAU / 3f + rr * 5.4f + noise
             w[i] = 0.07f / sqrt(rr + 0.08f)
+            // hrúbka: jadro je guľaté, ramená tenké a k okraju tenšie
+            hh[i] = if (bulge) gauss() * 0.16f * (1f - rr * 2f).coerceAtLeast(0.2f) else gauss() * 0.035f * (1.2f - rr)
             layer[i] = when {
-                rnd.nextFloat() < 0.07f -> 3      // teplé
-                rnd.nextFloat() < 0.16f -> 2      // veľké žiarivé
-                rnd.nextFloat() < 0.45f -> 1      // biele
-                else -> 0                          // farba témy
+                rnd.nextFloat() < 0.07f -> 3
+                rnd.nextFloat() < 0.16f -> 2
+                rnd.nextFloat() < 0.45f -> 1
+                else -> 0
             }
         }
     }
+
+    /** Spočíta premietnutie všetkých bodov. m = matica gule (3×3), R = polomer galaxie v px. */
+    fun prepare(t: Float, c: Offset, R: Float, m: FloatArray) {
+        counts.fill(0)
+        for (i in r.indices) {
+            val a = a0[i] + t * w[i]
+            // lokálne: disk v rovine XZ, normála Y
+            val lx = cos(a) * r[i]; val ly = hh[i]; val lz = sin(a) * r[i]
+            // pevný náklon disku
+            val y1 = ly * ct - lz * st
+            val z1 = ly * st + lz * ct
+            // otočenie s guľou
+            val x = m[0] * lx + m[1] * y1 + m[2] * z1
+            val y = m[3] * lx + m[4] * y1 + m[5] * z1
+            val z = m[6] * lx + m[7] * y1 + m[8] * z1
+            val persp = 1f + z * 0.12f
+            val bin = layer[i] * 2 + if (z >= 0f) 1 else 0
+            val k = counts[bin]++
+            layers[bin].buf[k * 2] = c.x + x * R * persp
+            layers[bin].buf[k * 2 + 1] = c.y + y * R * persp
+        }
+        // osi disku po otočení (pre hmlu a prstence)
+        ax[0] = m[0]; ax[1] = m[3]; ax[2] = m[6]
+        // lokálna os Z disku po náklone = (0, -st, ct)
+        az[0] = -m[1] * st + m[2] * ct; az[1] = -m[4] * st + m[5] * ct; az[2] = -m[7] * st + m[8] * ct
+    }
 }
 
-/** Nakreslí špirálovú galaxiu so stredom c a polomerom R. */
-fun DrawScope.drawGalaxy(g: Galaxy, t: Float, c: Offset, R: Float, tilt: Float, accent: Color) {
-    // opar
-    drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.20f), accent.copy(alpha = 0.06f), Color.Transparent), c, R * 1.05f), R * 1.05f, c)
-    val counts = IntArray(4)
-    for (i in g.r.indices) {
-        val rr = g.r[i] * R
-        val a = g.a0[i] + t * g.w[i]
-        val l = g.layer[i]
-        val k = counts[l]++
-        g.layers[l].buf[k * 2] = c.x + cos(a) * rr
-        g.layers[l].buf[k * 2 + 1] = c.y + sin(a) * rr * tilt
-    }
+/** Nakreslí zadnú (front=false) alebo prednú polovicu 3D galaxie. */
+fun DrawScope.drawGalaxy3D(g: Galaxy, front: Boolean, t: Float, c: Offset, R: Float, accent: Color) {
     val dp = density
-    drawIntoCanvas { cv ->
-        val cols = arrayOf(accent.copy(alpha = 0.75f), Color.White.copy(alpha = 0.7f), lerp(accent, Color.White, 0.4f).copy(alpha = 0.35f), H.Orange.copy(alpha = 0.8f))
-        val sizes = floatArrayOf(1.4f, 1.1f, 3.6f, 1.8f)
-        for (l in 0 until 4) {
-            val p = g.layers[l].paint
-            p.color = cols[l].toArgb()
-            p.strokeWidth = sizes[l] * dp
-            cv.nativeCanvas.drawPoints(g.layers[l].buf, 0, counts[l] * 2, p)
+    if (!front) {
+        // hmla a prstence v rovine disku (afinne premietnutý kruh = elipsa)
+        val tm = androidx.compose.ui.graphics.Matrix()
+        val ux = g.ax[0]; val uy = g.ax[1]; val vx = g.az[0]; val vy = g.az[1]
+        tm.values[androidx.compose.ui.graphics.Matrix.ScaleX] = ux
+        tm.values[androidx.compose.ui.graphics.Matrix.SkewX] = vx
+        tm.values[androidx.compose.ui.graphics.Matrix.SkewY] = uy
+        tm.values[androidx.compose.ui.graphics.Matrix.ScaleY] = vy
+        tm.values[androidx.compose.ui.graphics.Matrix.TranslateX] = c.x - ux * c.x - vx * c.y
+        tm.values[androidx.compose.ui.graphics.Matrix.TranslateY] = c.y - uy * c.x - vy * c.y
+        withTransform({ transform(tm) }) {
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.08f), Color.Transparent), c, R * 1.05f), R * 1.05f, c)
+            for (k in 0..2) {
+                val rr = R * (0.55f + k * 0.25f)
+                drawCircle(accent.copy(alpha = 0.10f + 0.04f * k), rr, c, style = Stroke(0.9f * dp))
+            }
+            rotate(t * 6f, c) {
+                val rr = R * 1.12f
+                for (i in 0 until 12) drawArc(accent.copy(alpha = 0.3f), i * 30f, 14f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.2f * dp))
+            }
         }
     }
-    // jadro
-    val pulse = 0.9f + 0.1f * sin(t * 1.7f)
-    drawCircle(Brush.radialGradient(listOf(Color.White, lerp(accent, Color.White, 0.5f), accent.copy(alpha = 0.4f), Color.Transparent), c, R * 0.2f * pulse), R * 0.2f * pulse, c)
-    drawCircle(Color.White, R * 0.035f, c)
+    drawIntoCanvas { cv ->
+        val cols = arrayOf(accent, Color.White, lerp(accent, Color.White, 0.4f), H.Orange)
+        val alphas = floatArrayOf(0.75f, 0.7f, 0.35f, 0.8f)
+        val sizes = floatArrayOf(1.4f, 1.1f, 3.6f, 1.8f)
+        for (l in 0 until 4) {
+            val bin = l * 2 + if (front) 1 else 0
+            val p = g.layers[bin].paint
+            p.color = cols[l].copy(alpha = alphas[l] * (if (front) 1f else 0.55f)).toArgb()
+            p.strokeWidth = sizes[l] * dp * (if (front) 1.15f else 0.85f)
+            cv.nativeCanvas.drawPoints(g.layers[bin].buf, 0, g.counts[bin] * 2, p)
+        }
+    }
+    if (front) {
+        val pulse = 0.9f + 0.1f * sin(t * 1.7f)
+        val rc = R * 0.22f * pulse
+        drawCircle(Brush.radialGradient(listOf(Color.White, lerp(accent, Color.White, 0.5f), accent.copy(alpha = 0.35f), Color.Transparent), c, rc), rc, c)
+        drawCircle(Color.White, R * 0.03f, c)
+    }
 }
 
 /** Tenké obežné dráhy a stupnica okolo galaxie. */
@@ -243,20 +301,11 @@ fun DrawScope.drawRadarRing(t: Float, c: Offset, r: Float, col: Color) {
     drawCircle(Brush.radialGradient(listOf(Color.White, col, Color.Transparent), c, r * 0.12f), r * 0.12f, c)
 }
 
-/** Stredové jadro podľa zvoleného štýlu. */
-fun DrawScope.drawCore(style: CoreStyle, g: Galaxy, t: Float, c: Offset, R: Float, accent: Color) {
+/** Kruh v strede (hlasový asistent) – klasický alebo radar, vždy čelom k divákovi. */
+fun DrawScope.drawCoreRing(style: CoreStyle, t: Float, c: Offset, r: Float, accent: Color) {
     when (style) {
-        CoreStyle.GALAXY -> {
-            drawOrbitRings(t, c, R, 0.86f, accent)
-            drawGalaxy(g, t, c, R, 0.86f, accent)
-        }
-        CoreStyle.GALAXY_RING -> {
-            drawOrbitRings(t, c, R, 0.86f, accent)
-            drawGalaxy(g, t, c, R, 0.86f, accent)
-            drawClassicRing(t, c, R * 0.42f, accent.copy(alpha = 0.9f))
-        }
-        CoreStyle.CLASSIC -> drawClassicRing(t, c, R, accent)
-        CoreStyle.RADAR -> drawRadarRing(t, c, R, accent)
+        CoreStyle.RADAR -> drawRadarRing(t, c, r, accent)
+        else -> drawClassicRing(t, c, r, accent)
     }
 }
 

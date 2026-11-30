@@ -20,6 +20,11 @@ class MainActivity : ComponentActivity() {
         setContent { OrbitRoot() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        sk.orbit.launcher.data.Badges.rebind(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) Bus.home.tryEmit(Unit)

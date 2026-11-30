@@ -78,6 +78,8 @@ data class Settings(
     val recentCount: Int = 7,
     val searchMic: Boolean = true,
     // mriežka pri zmene veľkosti panelov
+    val badges: Boolean = true,
+    val notifText: Boolean = true,
     val snapGrid: Boolean = true,
     val gridStep: Float = 16f,
     // zoznam aplikácií (ako vo Fold Launcheri)
@@ -264,7 +266,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -309,6 +311,8 @@ object Store {
             ptChips = j.optBoolean("ptChips", d.ptChips),
             recentCount = j.optInt("recentCount", d.recentCount),
             searchMic = j.optBoolean("searchMic", d.searchMic),
+            badges = j.optBoolean("badges", d.badges),
+            notifText = j.optBoolean("notifText", d.notifText),
             snapGrid = j.optBoolean("snapGrid", d.snapGrid),
             gridStep = j.optDouble("gridStep", d.gridStep.toDouble()).toFloat(),
             drawerStyle = runCatching { DrawerStyle.valueOf(j.optString("drawerStyle")) }.getOrDefault(d.drawerStyle),

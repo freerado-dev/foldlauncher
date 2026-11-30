@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -485,6 +486,7 @@ fun RecentBar(s: Settings, d: PanelData, modifier: Modifier, onHold: () -> Unit)
     val acc = LocalAccent.current
     val ctx = LocalContext.current
     val recent = d.history.map { it.key }.distinct().filter { Apps.find(it) != null }.take(s.recentCount)
+    val notifs by sk.orbit.launcher.data.Badges.state.collectAsState()
     Row(
         modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, 22.dp, s.panelAlpha).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
@@ -492,8 +494,12 @@ fun RecentBar(s: Settings, d: PanelData, modifier: Modifier, onHold: () -> Unit)
         if (recent.isEmpty()) T("Tu sa zobrazia naposledy použité aplikácie", 12.sp, H.Faint)
         recent.forEach { k ->
             val ic = rememberIcon(k)
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable { Apps.launch(ctx, k) }, contentAlignment = Alignment.Center) {
-                if (ic != null) Image(ic, null, Modifier.size(36.dp))
+            val n = notifs[k.substringBefore('/')]
+            Box {
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable { Apps.launch(ctx, k) }, contentAlignment = Alignment.Center) {
+                    if (ic != null) Image(ic, null, Modifier.size(36.dp))
+                }
+                if (s.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd), 16.dp)
             }
         }
     }

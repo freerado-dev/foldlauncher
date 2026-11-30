@@ -576,6 +576,14 @@ fun SettingsScreen(
                 SliderRow("Veľkosť ikon", s.drawerIconSize, 28f..64f, "${s.drawerIconSize.toInt()} dp") { v -> Store.update { it.copy(drawerIconSize = Math.round(v).toFloat()) } }
                 MenuRow(Icons.Filled.VisibilityOff, "Skryté aplikácie (${s.hidden.size})") { showHidden = true }
 
+                Section("Notifikácie pri ikonách")
+                val nOn = sk.orbit.launcher.data.Badges.enabled(ctx)
+                MenuRow(Icons.Filled.Settings, if (nOn) "Prístup k notifikáciám: povolený" else "Povoliť prístup k notifikáciám") {
+                    sk.orbit.launcher.data.Badges.openAccess(ctx)
+                }
+                Toggle("Odznaky s počtom", "Na orboch, priečinkoch, v zozname a lište", s.badges) { v -> Store.update { it.copy(badges = v) } }
+                Toggle("Krátky text notifikácie", "Pod orbom, v priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
+
                 Section("Povolenia")
                 Toggle("Kalendár", "Udalosti v paneli a widgete", Agenda.hasPermission(ctx)) { onAskCalendar() }
 

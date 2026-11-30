@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -164,3 +166,17 @@ fun holoFilter(c: Color): ColorFilter {
 @Composable
 fun Modifier.tap(onClick: () -> Unit): Modifier =
     this.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+
+/** Červený odznak s počtom notifikácií (ako vo Fold Launcheri). */
+@Composable
+fun BadgeMark(count: Int, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    if (count <= 0) return
+    Box(
+        modifier.height(size).widthIn(min = size).clip(RoundedCornerShape(50)).background(Color.White).padding(1.5.dp)
+            .clip(RoundedCornerShape(50)).background(Color(0xFFFF3B30)).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (count > 99) "99+" else "$count", color = Color.White, fontSize = (size.value * 0.55f).sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, style = TextStyle(lineHeight = (size.value * 0.6f).sp))
+    }
+}
