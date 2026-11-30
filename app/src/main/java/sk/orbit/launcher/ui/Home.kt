@@ -75,6 +75,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -276,7 +277,11 @@ fun OrbitRoot() {
                 val profile = Profiles.key(inner, landscape)
                 val lay = layouts[profile] ?: Store.layout(profile)
                 Bus.profile = profile
-                heightPx = constraints.maxHeight.toFloat()
+                val fullH = maxHeight
+                // vnútorný displej: zoznam aplikácií a okno priečinka sú menšie (2/3 výšky, užšie)
+                val panelWin = if (inner) minOf(fullW, if (landscape) 640.dp else 560.dp) else fullW
+                val panelHin = if (inner) fullH * (2f / 3f) else fullH
+                heightPx = with(LocalDensity.current) { panelHin.toPx() }
                 SpaceBackground(time, acc, s.particles, Modifier.fillMaxSize())
 
                 // ----- plocha -----
@@ -366,7 +371,8 @@ fun OrbitRoot() {
                     AppWidgetsLayer(profile, editMode, s) { item -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.WidgetMenu(item) }
                     // okno priečinka nad všetkým (aj nad widgetmi)
                     FolderLayer(
-                        folder, s, time, Modifier.fillMaxSize().padding(10.dp),
+                        folder, s, time,
+                        if (inner) Modifier.align(Alignment.Center).width(panelWin).height(panelHin) else Modifier.fillMaxSize().padding(10.dp),
                         onCloseFolder = { folderId = null },
                         onLaunch = { launch(it) },
                         onFolderAppLong = { k -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.AppMenu(k, folderId) },
@@ -382,9 +388,15 @@ fun OrbitRoot() {
                 }
 
                 // ----- zoznam aplikácií -----
-                if (drawerShown) Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - drawer.value) * size.height }) {
+                if (drawerShown && inner) Box(
+                    Modifier.fillMaxSize().graphicsLayer { alpha = drawer.value }.background(Color(0x66000000)).tap { closeDrawer() }
+                )
+                if (drawerShown) Box(
+                    Modifier.align(Alignment.BottomCenter).width(panelWin).height(panelHin)
+                        .graphicsLayer { translationY = (1f - drawer.value) * size.height }
+                ) {
                     AppDrawer(
-                        drawer, query, { query = it }, focus, s,
+                        drawer, query, { query = it }, focus, s, full = !inner,
                         onDrag = { dragDrawer(it) }, onSettle = { settle(it) },
                         onLaunch = { a -> launch(a.key) },
                         onLong = { a -> ov = Ov.AppMenu(a.key, null) },

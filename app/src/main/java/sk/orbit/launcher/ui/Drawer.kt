@@ -109,7 +109,7 @@ private class Entry(val app: AppInfo, val label: String, val letter: String)
 @Composable
 fun AppDrawer(
     open: Animatable<Float, AnimationVector1D>, query: String, onQuery: (String) -> Unit,
-    focus: FocusRequester, s: Settings,
+    focus: FocusRequester, s: Settings, full: Boolean = true,
     onDrag: (Float) -> Unit, onSettle: (Float) -> Unit, onLaunch: (AppInfo) -> Unit, onLong: (AppInfo) -> Unit, onSettings: () -> Unit,
 ) {
     val acc = LocalAccent.current
@@ -182,7 +182,7 @@ fun AppDrawer(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xE6041013), Color(0xF0020809))))
             .glass(acc, 28.dp, 1.1f)
-            .statusBarsPadding(),
+            .then(if (full) Modifier.statusBarsPadding() else Modifier),
     ) {
         Box(Modifier.fillMaxWidth().then(headerDrag).padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(acc.copy(alpha = 0.5f)))

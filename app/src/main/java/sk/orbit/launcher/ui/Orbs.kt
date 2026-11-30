@@ -508,7 +508,7 @@ fun FolderWindow(
         var dragKey by remember { mutableStateOf<String?>(null) }
         var dragOff by remember { mutableFloatStateOf(0f) }
         val dens = LocalDensity.current
-        val rowPx = with(dens) { 76.dp.toPx() }
+        val rowPx = with(dens) { 58.dp.toPx() }
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = dragKey == null).padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
@@ -536,7 +536,7 @@ fun FolderWindow(
                         }
                     }
                     Box(
-                        Modifier.fillMaxWidth().height(76.dp)
+                        Modifier.fillMaxWidth().height(58.dp)
                             .zIndex(if (dragging) 1f else 0f)
                             .graphicsLayer { if (dragging) { translationY = dragOff; scaleX = 1.02f; scaleY = 1.02f } }
                             .then(if (dragging) Modifier.background(acc.copy(alpha = 0.10f), RoundedCornerShape(18.dp)) else Modifier),
@@ -565,28 +565,29 @@ private fun FolderRow(k: String, label: String, col: Color, holo: Boolean, time:
     val ic = rememberIcon(k)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = onClick, onLongClick = onLong)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
                 val pulse = 0.85f + 0.15f * sin(time.floatValue * speed * 1.3f + i)
                 drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.5f * pulse), col.copy(alpha = 0.1f), Color.Transparent), center, r), r, center)
                 drawCircle(col.copy(alpha = 0.45f), r * 0.74f, center, style = Stroke(1f * density))
             }
-            if (ic != null) Image(ic, null, Modifier.size(40.dp).clip(CircleShape), colorFilter = if (holo) holoFilter(col) else null)
-            if (st.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
+            if (ic != null) Image(ic, null, Modifier.size(34.dp).clip(CircleShape), colorFilter = if (holo) holoFilter(col) else null)
+            if (st.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd), 16.dp)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            androidx.compose.material3.Text(label, color = H.Text, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+            androidx.compose.material3.Text(label, color = H.Text, fontSize = 15.sp,
+                maxLines = if (st.notifText && n != null && n.line.isNotBlank()) 1 else 2, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
             if (st.notifText && n != null && n.line.isNotBlank()) androidx.compose.material3.Text(
                 n.line, color = H.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         // úchyt na zmenu poradia
-        Box(handle.size(44.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+        Box(handle.size(40.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Filled.DragHandle, "Presunúť", tint = H.Dim, modifier = Modifier.size(22.dp))
         }
     }
