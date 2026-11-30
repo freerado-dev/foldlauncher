@@ -1,0 +1,166 @@
+package sk.orbit.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Farby – tmavé pozadie, tyrkysové žiarenie, jemné sklo. */
+object H {
+    val Bg = Color(0xFF02080B)
+    val Bg2 = Color(0xFF051519)
+    val Text = Color(0xFFDDF6F3)
+    val Dim = Color(0xB0A9D6D2)
+    val Faint = Color(0x667FB8B3)
+    val Orange = Color(0xFFFFB061)
+    val Purple = Color(0xFFB98CFF)
+    val Red = Color(0xFFFF6B7A)
+}
+
+val Accents = listOf(
+    Color(0xFF4FF0E6), Color(0xFF55C8FF), Color(0xFFB98CFF), Color(0xFFFFB061),
+    Color(0xFF7DFF9A), Color(0xFFFF6B7A), Color(0xFFFFE27A),
+)
+val AccentNames = listOf("Tyrkys", "Modrá", "Fialová", "Oranžová", "Zelená", "Červená", "Žltá")
+
+val LocalAccent = compositionLocalOf { Accents[0] }
+
+fun accentOf(i: Int, global: Color): Color = if (i in Accents.indices) Accents[i] else global
+
+/** Sklenený panel – priehľadná výplň, odlesk a žiariaca hrana. */
+fun Modifier.glass(accent: Color, radius: Dp = 22.dp, strength: Float = 1f): Modifier =
+    this.clip(RoundedCornerShape(radius)).drawWithContent {
+        val r = radius.toPx()
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color(0xFF0E2E33).copy(alpha = 0.46f * strength), Color(0xFF061719).copy(alpha = 0.34f * strength), Color(0xFF0A2428).copy(alpha = 0.40f * strength))
+            )
+        )
+        drawContent()
+        drawRect(
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.07f * strength),
+                0.35f to Color.Transparent,
+                1f to accent.copy(alpha = 0.05f * strength),
+                start = Offset.Zero, end = Offset(size.width, size.height),
+            )
+        )
+        val sw = 1.dp.toPx()
+        drawRoundRect(
+            Brush.linearGradient(
+                listOf(accent.copy(alpha = 0.42f * strength), accent.copy(alpha = 0.06f), Color.White.copy(alpha = 0.10f), accent.copy(alpha = 0.30f * strength)),
+                start = Offset.Zero, end = Offset(size.width, size.height),
+            ),
+            topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw),
+            cornerRadius = CornerRadius(r - sw / 2), style = Stroke(sw),
+        )
+    }
+
+/** Jednoriadkový text. */
+@Composable
+fun T(
+    text: String, size: TextUnit = 13.sp, color: Color = H.Text, modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Normal, lines: Int = 1, spacing: TextUnit = TextUnit.Unspecified,
+) {
+    Text(
+        text, modifier, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis,
+        style = TextStyle(fontSize = size, fontWeight = weight, letterSpacing = spacing, lineHeight = size * 1.25f),
+    )
+}
+
+/** Malý „čip“ ako v hornej lište. */
+@Composable
+fun Chip(text: String, icon: ImageVector? = null, dot: Color? = null, onClick: (() -> Unit)? = null) {
+    val acc = LocalAccent.current
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x33103236))
+            .border(1.dp, acc.copy(alpha = 0.18f), RoundedCornerShape(50))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dot != null) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(6.dp))
+        }
+        if (icon != null) {
+            Icon(icon, null, tint = acc.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(5.dp))
+        }
+        T(text, 11.sp, H.Dim)
+    }
+}
+
+/** Tlačidlo na skle. */
+@Composable
+fun GlassButton(text: String, icon: ImageVector? = null, primary: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val acc = LocalAccent.current
+    Row(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (primary) acc.copy(alpha = 0.22f) else Color(0x33103236))
+            .border(1.dp, acc.copy(alpha = if (primary) 0.6f else 0.22f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = acc, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        T(text, 13.sp, if (primary) H.Text else H.Dim, weight = FontWeight.Medium)
+    }
+}
+
+/** Monochromatický „hologram“ z ikony aplikácie. */
+fun holoFilter(c: Color): ColorFilter {
+    val r = c.red; val g = c.green; val b = c.blue
+    // jas pixelu -> odtieň farby, alfa zostáva
+    val m = floatArrayOf(
+        0.30f * r * 1.5f, 0.59f * r * 1.5f, 0.11f * r * 1.5f, 0f, 18f * r,
+        0.30f * g * 1.5f, 0.59f * g * 1.5f, 0.11f * g * 1.5f, 0f, 18f * g,
+        0.30f * b * 1.5f, 0.59f * b * 1.5f, 0.11f * b * 1.5f, 0f, 18f * b,
+        0f, 0f, 0f, 0.92f, 0f,
+    )
+    return ColorFilter.colorMatrix(ColorMatrix(m))
+}
+
+/** Klik bez efektu vlnenia. */
+@Composable
+fun Modifier.tap(onClick: () -> Unit): Modifier =
+    this.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)

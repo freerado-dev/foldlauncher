@@ -1,0 +1,513 @@
+package sk.orbit.launcher.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import sk.orbit.launcher.data.Agenda
+import sk.orbit.launcher.data.Apps
+import sk.orbit.launcher.data.CoreStyle
+import sk.orbit.launcher.data.Orb
+import sk.orbit.launcher.data.OrbStyles
+import sk.orbit.launcher.data.Settings
+import sk.orbit.launcher.data.Store
+import sk.orbit.launcher.data.Weather
+import sk.orbit.launcher.data.norm
+import sk.orbit.launcher.data.rememberIcon
+
+// ======================= ZÁKLAD =======================
+
+/** Sklenené dialógové okno nad plochou. */
+@Composable
+fun HoloDialog(onDismiss: () -> Unit, maxWidth: Dp = 460.dp, tall: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val acc = LocalAccent.current
+    BackHandler(onBack = onDismiss)
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(220)) }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = a.value }.background(Color(0x99000000)).tap(onDismiss)
+            .safeDrawingPadding().imePadding().padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = maxWidth).fillMaxWidth()
+                .then(if (tall) Modifier.fillMaxHeight(0.88f) else Modifier)
+                .graphicsLayer { val k = 0.92f + 0.08f * a.value; scaleX = k; scaleY = k }
+                .background(Color(0xEB051113), RoundedCornerShape(24.dp))
+                .glass(acc, 24.dp)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(18.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun MenuRow(icon: ImageVector, text: String, danger: Boolean = false, onClick: () -> Unit) {
+    val acc = LocalAccent.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (danger) H.Red else acc, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        T(text, 14.sp, if (danger) H.Red else H.Text)
+    }
+}
+
+@Composable
+fun DialogTitle(text: String, sub: String? = null, iconKey: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
+        if (iconKey != null) {
+            val ic = rememberIcon(iconKey)
+            if (ic != null) { Image(ic, null, Modifier.size(36.dp)); Spacer(Modifier.width(12.dp)) }
+        }
+        Column {
+            T(text, 18.sp, H.Text, weight = FontWeight.Light)
+            if (sub != null) T(sub, 11.sp, H.Dim)
+        }
+    }
+}
+
+@Composable
+fun GlassField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    val acc = LocalAccent.current
+    Box(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x33103236))
+            .border(1.dp, acc.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        if (value.isEmpty()) T(hint, 14.sp, H.Faint)
+        BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = H.Text, fontSize = 14.sp),
+            cursorBrush = SolidColor(acc), modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+fun Pill(text: String, selected: Boolean, color: Color? = null, onClick: () -> Unit) {
+    val acc = LocalAccent.current
+    val c = color ?: acc
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(if (selected) c.copy(alpha = 0.22f) else Color(0x22103236))
+            .border(1.dp, c.copy(alpha = if (selected) 0.8f else 0.2f), RoundedCornerShape(50))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (color != null) { Box(Modifier.size(10.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp)) }
+        T(text, 12.sp, if (selected) H.Text else H.Dim)
+    }
+}
+
+// ======================= MENU =======================
+
+@Composable
+fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Unit, onDrawer: () -> Unit, onSettings: () -> Unit) {
+    HoloDialog(onDismiss, 380.dp) {
+        DialogTitle("Plocha", "Pridaj si vlastné orby")
+        MenuRow(Icons.Filled.Workspaces, "Pridať orb s aplikáciou", onClick = onAddApp)
+        MenuRow(Icons.Filled.CreateNewFolder, "Pridať orb – priečinok", onClick = onAddFolder)
+        MenuRow(Icons.Filled.Apps, "Zoznam aplikácií", onClick = onDrawer)
+        MenuRow(Icons.Filled.Settings, "Nastavenia launchera", onClick = onSettings)
+    }
+}
+
+@Composable
+fun OrbMenu(o: Orb, onDismiss: () -> Unit, onOpen: () -> Unit, onEdit: () -> Unit, onMove: (Int) -> Unit, onInfo: () -> Unit, onDelete: () -> Unit) {
+    val apps by Apps.list.collectAsState()
+    val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.label ?: "Orb" }
+    HoloDialog(onDismiss, 380.dp) {
+        DialogTitle(name, if (o.folder) "Priečinok · ${itemsText(o.apps.size)}" else "Aplikácia", if (o.folder) null else o.app)
+        MenuRow(Icons.Filled.OpenInNew, "Otvoriť", onClick = onOpen)
+        MenuRow(Icons.Filled.Edit, "Upraviť (názov, farba, animácia)", onClick = onEdit)
+        MenuRow(Icons.AutoMirrored.Filled.ArrowBack, "Posunúť proti smeru", onClick = { onMove(-1) })
+        MenuRow(Icons.AutoMirrored.Filled.ArrowForward, "Posunúť v smere hodín", onClick = { onMove(1) })
+        if (!o.folder) MenuRow(Icons.Filled.Info, "Informácie o aplikácii", onClick = onInfo)
+        MenuRow(Icons.Filled.Delete, "Odstrániť orb", danger = true, onClick = onDelete)
+    }
+}
+
+/** Menu aplikácie zo zoznamu alebo z priečinka. */
+@Composable
+fun AppMenu(
+    key: String, folderId: String?, folders: List<Orb>, onDismiss: () -> Unit,
+    onAddOrb: () -> Unit, onAddTo: (Orb) -> Unit, onRemoveFromFolder: () -> Unit, onInfo: () -> Unit, onUninstall: () -> Unit,
+) {
+    val a = Apps.find(key)
+    HoloDialog(onDismiss, 400.dp) {
+        DialogTitle(a?.label ?: "Aplikácia", a?.pkg, key)
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            MenuRow(Icons.Filled.Workspaces, "Pridať ako samostatný orb", onClick = onAddOrb)
+            if (folderId != null) MenuRow(Icons.Filled.RemoveCircleOutline, "Odobrať z priečinka", onClick = onRemoveFromFolder)
+            folders.filter { it.id != folderId }.forEach { f ->
+                MenuRow(Icons.Filled.CreateNewFolder, "Pridať do „${f.name.ifBlank { "Priečinok" }}“", onClick = { onAddTo(f) })
+            }
+            MenuRow(Icons.Filled.Info, "Informácie o aplikácii", onClick = onInfo)
+            MenuRow(Icons.Filled.DeleteForever, "Odinštalovať", danger = true, onClick = onUninstall)
+        }
+    }
+}
+
+// ======================= VÝBER APLIKÁCIÍ =======================
+
+@Composable
+fun AppPicker(title: String, multi: Boolean, initial: List<String>, onDismiss: () -> Unit, onDone: (List<String>) -> Unit) {
+    val acc = LocalAccent.current
+    val all by Apps.list.collectAsState()
+    var q by remember { mutableStateOf("") }
+    val sel = remember { mutableStateListOf<String>().apply { addAll(initial) } }
+    val nq = norm(q.trim())
+    val list = remember(all, nq) { if (nq.isEmpty()) all else all.filter { norm(it.label).contains(nq) } }
+    HoloDialog(onDismiss, 480.dp, tall = true) {
+        DialogTitle(title, if (multi) "Vybrané: ${sel.size}" else "Ťukni na aplikáciu")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Search, null, tint = acc, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            GlassField(q, { q = it }, "Hľadať…")
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(Modifier.weight(1f)) {
+            items(list, key = { it.key }) { a ->
+                val on = a.key in sel
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(if (on) acc.copy(alpha = 0.10f) else Color.Transparent)
+                        .clickable {
+                            if (!multi) onDone(listOf(a.key))
+                            else if (on) sel.remove(a.key) else sel.add(a.key)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val ic = rememberIcon(a.key)
+                    Box(Modifier.size(38.dp)) { if (ic != null) Image(ic, null, Modifier.fillMaxSize()) }
+                    Spacer(Modifier.width(12.dp))
+                    T(a.label + if (a.work) " (práca)" else "", 14.sp, H.Text, Modifier.weight(1f))
+                    if (multi) Box(
+                        Modifier.size(22.dp).clip(CircleShape).background(if (on) acc else Color.Transparent)
+                            .border(1.5.dp, acc.copy(alpha = if (on) 1f else 0.4f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (on) Icon(Icons.Filled.Check, null, tint = H.Bg, modifier = Modifier.size(15.dp)) }
+                }
+            }
+        }
+        if (multi) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassButton("Zrušiť", modifier = Modifier.weight(1f), onClick = onDismiss)
+                GlassButton("Hotovo (${sel.size})", Icons.Filled.Check, primary = true, modifier = Modifier.weight(1f)) { onDone(sel.toList()) }
+            }
+        }
+    }
+}
+
+// ======================= ÚPRAVA ORBU =======================
+
+@Composable
+fun OrbEditor(orig: Orb, isNew: Boolean, onDismiss: () -> Unit, onSave: (Orb) -> Unit) {
+    val global = LocalAccent.current
+    val apps by Apps.list.collectAsState()
+    var name by remember { mutableStateOf(orig.name) }
+    var app by remember { mutableStateOf(orig.app) }
+    val keys = remember { mutableStateListOf<String>().apply { addAll(orig.apps) } }
+    var color by remember { mutableStateOf(orig.color) }
+    var style by remember { mutableStateOf(orig.style) }
+    var picking by remember { mutableStateOf(false) }
+    HoloDialog(onDismiss, 480.dp) {
+        DialogTitle(
+            when { isNew && orig.folder -> "Nový priečinok"; isNew -> "Nový orb"; orig.folder -> "Upraviť priečinok"; else -> "Upraviť orb" },
+            if (orig.folder) "Orb, ktorý po ťuknutí otvorí okno s aplikáciami" else "Orb, ktorý po ťuknutí spustí aplikáciu",
+        )
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            T("Názov", 11.sp, H.Dim)
+            Spacer(Modifier.height(4.dp))
+            GlassField(name, { name = it }, if (orig.folder) "Napr. Hry, Práca…" else (apps.firstOrNull { it.key == app }?.label ?: "Názov"))
+            if (!orig.folder) {
+                Spacer(Modifier.height(12.dp))
+                T("Aplikácia", 11.sp, H.Dim)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val ic = rememberIcon(app)
+                    Box(Modifier.size(34.dp)) { if (ic != null) Image(ic, null, Modifier.fillMaxSize()) }
+                    Spacer(Modifier.width(10.dp))
+                    T(apps.firstOrNull { it.key == app }?.label ?: "Nevybraná", 14.sp, H.Text, Modifier.weight(1f))
+                    GlassButton("Zmeniť") { picking = true }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            T("Farba", 11.sp, H.Dim)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Téma", color < 0, global) { color = -1 }
+                Accents.forEachIndexed { i, c -> Pill(AccentNames[i], color == i, c) { color = i } }
+            }
+            Spacer(Modifier.height(14.dp))
+            T("Animácia", 11.sp, H.Dim)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Automaticky", style < 0) { style = -1 }
+                OrbStyles.forEachIndexed { i, n -> Pill(n, style == i) { style = i } }
+            }
+            if (orig.folder) {
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T("Aplikácie v priečinku (${keys.size})", 11.sp, H.Dim, Modifier.weight(1f))
+                    GlassButton("Pridať", Icons.Filled.Add) { picking = true }
+                }
+                Spacer(Modifier.height(6.dp))
+                keys.toList().forEach { k ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val ic = rememberIcon(k)
+                        Box(Modifier.size(28.dp)) { if (ic != null) Image(ic, null, Modifier.fillMaxSize()) }
+                        Spacer(Modifier.width(10.dp))
+                        T(apps.firstOrNull { it.key == k }?.label ?: k.substringBefore('/'), 13.sp, H.Text, Modifier.weight(1f))
+                        Icon(Icons.Filled.Close, "Odobrať", tint = H.Dim,
+                            modifier = Modifier.size(30.dp).clip(CircleShape).clickable { keys.remove(k) }.padding(6.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton("Zrušiť", modifier = Modifier.weight(1f), onClick = onDismiss)
+            GlassButton("Uložiť", Icons.Filled.Check, primary = true, modifier = Modifier.weight(1f)) {
+                if (!orig.folder && app == null) picking = true
+                else onSave(orig.copy(name = name.trim(), app = app, apps = keys.toList(), color = color, style = style))
+            }
+        }
+    }
+    if (picking) AppPicker(
+        if (orig.folder) "Aplikácie v priečinku" else "Vyber aplikáciu", orig.folder, if (orig.folder) keys.toList() else emptyList(),
+        onDismiss = { picking = false },
+    ) { res ->
+        if (orig.folder) { keys.clear(); keys.addAll(res) } else app = res.firstOrNull()
+        picking = false
+    }
+}
+
+// ======================= NASTAVENIA =======================
+
+@Composable
+private fun Section(title: String) {
+    Spacer(Modifier.height(18.dp))
+    T(title.uppercase(), 11.sp, LocalAccent.current, weight = FontWeight.Medium, spacing = 2.sp)
+    Spacer(Modifier.height(6.dp))
+}
+
+@Composable
+private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
+    val acc = LocalAccent.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!value) }.padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            T(title, 14.sp, H.Text)
+            if (sub != null) T(sub, 11.sp, H.Dim, lines = 2)
+        }
+        Switch(
+            value, onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = H.Bg, checkedTrackColor = acc, uncheckedThumbColor = H.Dim,
+                uncheckedTrackColor = Color(0x33103236), uncheckedBorderColor = acc.copy(alpha = 0.3f),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, label: String, onChange: (Float) -> Unit) {
+    val acc = LocalAccent.current
+    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+        Row {
+            T(title, 14.sp, H.Text, Modifier.weight(1f))
+            T(label, 12.sp, H.Dim)
+        }
+        Slider(value, onChange, valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = acc, activeTrackColor = acc, inactiveTrackColor = acc.copy(alpha = 0.18f)))
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    onClose: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onDefaultLauncher: () -> Unit, onResetOrbs: () -> Unit,
+) {
+    val s by Store.settings.collectAsState()
+    val werr by Weather.error.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val acc = LocalAccent.current
+    var confirmReset by remember { mutableStateOf(false) }
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize().background(Color(0xE0020809)).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxSize().background(Color(0xCC051113), RoundedCornerShape(26.dp)).glass(acc, 26.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlassButton("Späť", Icons.AutoMirrored.Filled.ArrowBack, onClick = onClose)
+                Spacer(Modifier.width(14.dp))
+                T("Nastavenia", 20.sp, H.Text, weight = FontWeight.Light)
+            }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 30.dp)) {
+                Section("Vzhľad")
+                T("Farba témy", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Accents.forEachIndexed { i, c -> Pill(AccentNames[i], s.accent == i, c) { Store.update { it.copy(accent = i) } } }
+                }
+                Spacer(Modifier.height(14.dp))
+                T("Stredové jadro", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CoreStyle.entries.forEach { c -> Pill(c.label, s.core == c) { Store.update { it.copy(core = c) } } }
+                }
+                Spacer(Modifier.height(8.dp))
+                Toggle("Otáčanie orbov okolo jadra", "Orby pomaly krúžia po dráhe", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
+                Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcim impulzom", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
+                Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
+                SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
+                SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
+                SliderRow("Veľkosť orbov", s.orbScale, 0.6f..1.5f, "${(s.orbScale * 100).toInt()} %") { v -> Store.update { it.copy(orbScale = v) } }
+
+                Section("Na šírku (rozložený Fold)")
+                Toggle("Horná lišta", "Logo, stavové čipy, hodiny", s.topBar) { v -> Store.update { it.copy(topBar = v) } }
+                Toggle("Ľavý panel „Dnes“", "Hodiny, počasie, batéria, udalosti, naposledy", s.leftPanel) { v -> Store.update { it.copy(leftPanel = v) } }
+                Toggle("Pravý panel", "Poznámka, prehľad, log", s.rightPanel) { v -> Store.update { it.copy(rightPanel = v) } }
+                Toggle("Spodná lišta s vyhľadávaním", null, s.bottomBar) { v -> Store.update { it.copy(bottomBar = v) } }
+
+                Section("Na výšku")
+                Toggle("Horný widget", "Hodiny, počasie, batéria, najbližšia udalosť", s.topWidget) { v -> Store.update { it.copy(topWidget = v) } }
+                Toggle("Spodný widget", "Naposledy použité a vyhľadávanie", s.bottomWidget) { v -> Store.update { it.copy(bottomWidget = v) } }
+
+                Section("Hodiny a počasie")
+                Toggle("Zobraziť sekundy", null, s.seconds) { v -> Store.update { it.copy(seconds = v) } }
+                Toggle("Počasie", "Open-Meteo, bez účtu", s.weather) { v -> Store.update { it.copy(weather = v) } }
+                if (s.weather) {
+                    var city by remember { mutableStateOf(s.city) }
+                    Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlassField(city, { city = it }, "Mesto (prázdne = poloha)", Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        GlassButton("Uložiť", primary = true) {
+                            Store.update { it.copy(city = city.trim()) }
+                            Weather.state.value = null
+                        }
+                    }
+                    if (s.city.isBlank() && !Weather.hasLocation(ctx)) {
+                        Spacer(Modifier.height(6.dp))
+                        GlassButton("Povoliť polohu pre počasie", modifier = Modifier.padding(horizontal = 6.dp), onClick = onAskLocation)
+                    }
+                    if (werr != null) T(werr ?: "", 11.sp, H.Orange, Modifier.padding(6.dp))
+                }
+
+                Section("Povolenia")
+                Toggle("Kalendár", "Udalosti v paneli a widgete", Agenda.hasPermission(ctx)) { onAskCalendar() }
+
+                Section("Launcher")
+                MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
+                MenuRow(Icons.Filled.Workspaces, "Obnoviť predvolené orby", danger = true) { confirmReset = true }
+                Spacer(Modifier.height(10.dp))
+                T("Orbit Launcher · podrž prázdne miesto = pridať orb · podrž orb = menu · potiahni hore = aplikácie · potiahni dole = notifikácie",
+                    11.sp, H.Faint, Modifier.padding(6.dp), lines = 4)
+            }
+        }
+    }
+    if (confirmReset) HoloDialog({ confirmReset = false }, 380.dp) {
+        DialogTitle("Obnoviť orby?", "Tvoje orby a priečinky sa nahradia predvolenými.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton("Zrušiť", modifier = Modifier.weight(1f)) { confirmReset = false }
+            GlassButton("Obnoviť", primary = true, modifier = Modifier.weight(1f)) { confirmReset = false; onResetOrbs() }
+        }
+    }
+}
+
+// ======================= PÁD =======================
+
+@Composable
+fun CrashDialog(text: String, onDismiss: () -> Unit) {
+    val clip = LocalClipboardManager.current
+    HoloDialog(onDismiss, 560.dp, tall = true) {
+        DialogTitle("Launcher minule spadol", "Výpis chyby – môžeš ho skopírovať a poslať")
+        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x33000000)).padding(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                androidx.compose.material3.Text(text, color = H.Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton("Kopírovať", Icons.Filled.ContentCopy, modifier = Modifier.weight(1f)) { clip.setText(AnnotatedString(text)) }
+            GlassButton("Zavrieť", primary = true, modifier = Modifier.weight(1f), onClick = onDismiss)
+        }
+    }
+}

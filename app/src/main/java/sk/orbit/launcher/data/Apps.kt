@@ -1,0 +1,206 @@
+package sk.orbit.launcher.data
+
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherActivityInfo
+import android.content.pm.LauncherApps
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+import android.util.LruCache
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+import java.text.Normalizer
+import java.util.concurrent.Executors
+
+class AppInfo(
+    val key: String,
+    val label: String,
+    val component: ComponentName,
+    val user: UserHandle,
+    val work: Boolean,
+    val info: LauncherActivityInfo,
+) {
+    val pkg: String get() = component.packageName
+    val sortKey: String = norm(label)
+}
+
+private val MARKS = Regex("\\p{Mn}+")
+fun norm(t: String): String = MARKS.replace(Normalizer.normalize(t, Normalizer.Form.NFD), "").lowercase()
+
+object Apps {
+    private lateinit var la: LauncherApps
+    private lateinit var um: UserManager
+    private lateinit var ctx: Context
+    val list = MutableStateFlow<List<AppInfo>>(emptyList())
+    val loaded = MutableStateFlow(false)
+    private val exec = Executors.newSingleThreadExecutor()
+    private val icons = LruCache<String, ImageBitmap>(400)
+    private const val ICON_PX = 168
+
+    fun init(context: Context) {
+        ctx = context.applicationContext
+        la = ctx.getSystemService(LauncherApps::class.java)
+        um = ctx.getSystemService(UserManager::class.java)
+        la.registerCallback(object : LauncherApps.Callback() {
+            override fun onPackageRemoved(packageName: String?, user: UserHandle?) {
+                reload()
+                if (packageName != null && user == Process.myUserHandle()) {
+                    Handler(Looper.getMainLooper()).post { Store.removePackage(packageName) }
+                }
+            }
+            override fun onPackageAdded(packageName: String?, user: UserHandle?) = reload()
+            override fun onPackageChanged(packageName: String?, user: UserHandle?) {
+                icons.evictAll(); reload()
+            }
+            override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
+            override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
+        }, Handler(Looper.getMainLooper()))
+        reload()
+    }
+
+    fun key(c: ComponentName, serial: Long) = "${c.flattenToString()}|$serial"
+
+    fun reload() = exec.execute {
+        val out = ArrayList<AppInfo>()
+        val me = Process.myUserHandle()
+        for (user in um.userProfiles) {
+            val serial = um.getSerialNumberForUser(user)
+            val acts = runCatching { la.getActivityList(null, user) }.getOrNull() ?: continue
+            for (i in acts) {
+                if (i.componentName.packageName == ctx.packageName) continue
+                out += AppInfo(key(i.componentName, serial), i.label?.toString() ?: i.componentName.packageName,
+                    i.componentName, user, user != me, i)
+            }
+        }
+        out.sortBy { it.sortKey }
+        Handler(Looper.getMainLooper()).post {
+            list.value = out
+            loaded.value = true
+            if (!Store.settings.value.initialized) createDefaults(out)
+        }
+    }
+
+    fun find(key: String?): AppInfo? = key?.let { k -> list.value.firstOrNull { it.key == k } }
+
+    fun launch(c: Context, key: String?) {
+        val a = find(key)
+        if (a == null) {
+            Toast.makeText(c, "Aplikácia nie je nainštalovaná", Toast.LENGTH_SHORT).show(); return
+        }
+        runCatching { la.startMainActivity(a.component, a.user, null, null); Store.recordLaunch(a.key) }
+            .onFailure { Toast.makeText(c, "Aplikáciu sa nepodarilo spustiť", Toast.LENGTH_SHORT).show() }
+    }
+
+    fun details(c: Context, key: String) {
+        val a = find(key) ?: return
+        runCatching { la.startAppDetailsActivity(a.component, a.user, null, null) }
+    }
+
+    fun uninstall(c: Context, key: String) {
+        val a = find(key) ?: return
+        runCatching {
+            c.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    fun cachedIcon(key: String?): ImageBitmap? = key?.let { icons.get(it) }
+
+    suspend fun icon(key: String?): ImageBitmap? {
+        if (key == null) return null
+        icons.get(key)?.let { return it }
+        val a = find(key) ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val d = a.info.getBadgedIcon(0)
+                d.toBitmap(ICON_PX, ICON_PX).asImageBitmap()
+            }.getOrNull()?.also { icons.put(key, it) }
+        }
+    }
+
+    /** Prvé spustenie: pár orbov s bežnými aplikáciami a priečinkami. */
+    private fun createDefaults(all: List<AppInfo>) {
+        if (Store.orbs.value.isNotEmpty()) { Store.update { it.copy(initialized = true) }; return }
+        fun pick(vararg pkgs: String): String? = pkgs.firstNotNullOfOrNull { p -> all.firstOrNull { it.pkg == p && !it.work }?.key }
+        fun many(vararg pkgs: String): List<String> = pkgs.mapNotNull { p -> all.firstOrNull { it.pkg == p && !it.work }?.key }
+        val orbs = ArrayList<Orb>()
+        fun app(k: String?) { if (k != null) orbs += Orb(app = k) }
+        fun folder(name: String, keys: List<String>) { if (keys.isNotEmpty()) orbs += Orb(folder = true, name = name, apps = keys) }
+        app(pick("com.samsung.android.dialer", "com.google.android.dialer"))
+        app(pick("com.samsung.android.messaging", "com.google.android.apps.messaging"))
+        folder("Komunikácia", many("com.whatsapp", "org.telegram.messenger", "com.facebook.orca", "com.instagram.android",
+            "com.viber.voip", "com.google.android.gm", "com.samsung.android.email.provider", "com.discord"))
+        app(pick("com.sec.android.app.camera", "com.google.android.GoogleCamera"))
+        app(pick("com.android.chrome", "com.sec.android.app.sbrowser"))
+        folder("Médiá", many("com.google.android.youtube", "com.spotify.music", "com.netflix.mediaclient",
+            "com.sec.android.gallery3d", "com.google.android.apps.photos", "com.google.android.apps.youtube.music"))
+        app(pick("com.sec.android.gallery3d", "com.google.android.apps.photos"))
+        folder("Google", many("com.google.android.apps.maps", "com.google.android.apps.docs", "com.google.android.calendar",
+            "com.android.vending", "com.google.android.keep", "com.google.android.googlequicksearchbox"))
+        folder("Nástroje", many("com.sec.android.app.popupcalculator", "com.sec.android.app.clockpackage", "com.sec.android.app.myfiles",
+            "com.samsung.android.app.notes", "com.samsung.android.calendar", "com.samsung.android.weather"))
+        app(pick("com.android.settings"))
+        if (orbs.isEmpty()) all.take(8).forEach { orbs += Orb(app = it.key) }
+        Store.setOrbs(orbs)
+        Store.update { it.copy(initialized = true) }
+    }
+}
+
+/** Ikona aplikácie načítaná na pozadí (z vyrovnávacej pamäte hneď). */
+@Composable
+fun rememberIcon(key: String?): ImageBitmap? {
+    val v by produceState(Apps.cachedIcon(key), key) { value = Apps.icon(key) }
+    return v
+}
+
+/** Systémové akcie. */
+object Sys {
+    @SuppressLint("WrongConstant")
+    fun expandNotifications(ctx: Context) {
+        runCatching {
+            val sb = ctx.getSystemService("statusbar")
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb)
+        }
+    }
+
+    fun voice(ctx: Context) {
+        val tries = listOf(
+            Intent("android.speech.action.VOICE_SEARCH_HANDS_FREE").setPackage("com.google.android.googlequicksearchbox"),
+            Intent(Intent.ACTION_VOICE_COMMAND),
+            Intent(Intent.ACTION_ASSIST),
+        )
+        for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    }
+
+    fun webSearch(ctx: Context, q: String) {
+        runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            runCatching {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
+    fun openAlarms(ctx: Context) {
+        runCatching { ctx.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    fun openBattery(ctx: Context) {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
