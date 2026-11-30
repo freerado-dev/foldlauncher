@@ -122,13 +122,27 @@ class Sphere {
         bx = FloatArray(c); by = FloatArray(c); bz = FloatArray(c)
         px = FloatArray(c); py = FloatArray(c); pz = FloatArray(c); pr = FloatArray(c)
         order = IntArray(c) { it }
-        val golden = (PI * (3.0 - sqrt(5.0))).toFloat()
-        for (i in 0 until c) {
-            val y = if (c == 1) 0f else 1f - 2f * (i + 0.5f) / c
-            val r = sqrt((1f - y * y).coerceAtLeast(0f))
-            val th = i * golden
-            bx[i] = cos(th) * r; by[i] = y; bz[i] = sin(th) * r
+        // orby sedia na čiarach gule: rovník a dva poludníky (tie isté kruhy, ktoré sú nakreslené)
+        val onEq = if (c <= 6) c else (c + 1) / 2
+        val rest = c - onEq
+        val onA = (rest + 1) / 2
+        val onB = rest - onA
+        var i = 0
+        fun ring(k: Int, ringId: Int) {
+            if (k <= 0) return
+            val step = TAU / k
+            val phase = step / 2f + (if (ringId == 0) 0f else step / 4f)
+            for (j in 0 until k) {
+                val u = phase + j * step
+                when (ringId) {
+                    0 -> { bx[i] = cos(u); by[i] = 0f; bz[i] = sin(u) }        // rovník
+                    1 -> { bx[i] = cos(u); by[i] = sin(u); bz[i] = 0f }        // poludník A
+                    else -> { bx[i] = 0f; by[i] = sin(u); bz[i] = cos(u) }     // poludník B
+                }
+                i++
+            }
         }
+        ring(onEq, 0); ring(onA, 1); ring(onB, 2)
     }
 
     /** Otočenie o uhol okolo osi X (ax) a Y (ay) v súradniciach obrazovky. */
@@ -352,7 +366,7 @@ fun OrbitArea(
         drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = 0.03f), acc.copy(alpha = 0.06f), acc.copy(alpha = 0.10f), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
         // drôtený model gule (rovník + poludníky)
         val a = FloatArray(3); val b = FloatArray(3)
-        for (ring in 0 until 4) {
+        for (ring in 0 until 3) {
             val seg = 64
             for (k in 0 until seg) {
                 val u0 = k * TAU / seg; val u1 = (k + 1) * TAU / seg
