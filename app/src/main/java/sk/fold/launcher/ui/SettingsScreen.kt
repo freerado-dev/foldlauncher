@@ -366,7 +366,10 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
 
             if (section == "Téma launchera") item {
                 Group {
-                    ChoiceRow("Téma", LauncherTheme.entries, s.launcherTheme, { it.label }) { v -> edit { it.copy(launcherTheme = v) } }
+                    ChoiceRow("Téma", LauncherTheme.entries, s.launcherTheme, { it.label }) { v ->
+                        // pri zmene témy sa Aesthetic vráti na predvolené „A“ (pôvodná farba aj jas)
+                        edit { it.copy(launcherTheme = v, neuBgColor = if (v != it.launcherTheme) 0L else it.neuBgColor, neuShade = if (v != it.launcherTheme) 0f else it.neuShade) }
+                    }
                     if (s.neu) SliderRow("Krytie pozadia témy", s.neuBgAlpha, 0f..1f, 0, {
                         if (it >= 0.995f) "plné" else "${(it * 100).roundToInt()} % – tapeta presvitá"
                     }) { v -> edit { it.copy(neuBgAlpha = v) } }
@@ -797,9 +800,9 @@ private fun NeuColorRow(s: Settings) {
         Box(
             Modifier.padding(4.dp).size(38.dp).clip(CircleShape)
                 .background(if (s.launcherTheme == LauncherTheme.NEU_DARK) Neu.DEFAULT_DARK else Neu.DEFAULT_WHITE)
-                .border(if (s.neuBgColor == 0L) 3.dp else 1.dp,
-                    if (s.neuBgColor == 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                .clickable { edit { it.copy(neuBgColor = 0L) } },
+                .border(if (s.neuBgColor == 0L && s.neuShade == 0f) 3.dp else 1.dp,
+                    if (s.neuBgColor == 0L && s.neuShade == 0f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                .clickable { edit { it.copy(neuBgColor = 0L, neuShade = 0f) } },
             contentAlignment = Alignment.Center,
         ) { Text("A", fontWeight = FontWeight.Bold, color = if (s.launcherTheme == LauncherTheme.NEU_DARK) Color.White else Color.Black) }
         NEU_COLORS.forEach { c ->
