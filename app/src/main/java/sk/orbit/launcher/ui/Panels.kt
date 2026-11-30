@@ -46,6 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -239,21 +243,23 @@ fun Timeline(d: PanelData, max: Int) {
 // ======================= NA ŠÍRKU =======================
 
 @Composable
-fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit) {
+fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(44.dp).holdFor(onHold).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(22.dp)) { drawLogo(time.floatValue, acc) }
         Spacer(Modifier.width(10.dp))
         T("ORBIT", 15.sp, H.Text, weight = FontWeight.Medium, spacing = 3.sp)
         Spacer(Modifier.width(18.dp))
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (s.topChips) {
             Chip("Batéria ${d.battery.level} %", if (d.battery.charging) Icons.Filled.BatteryChargingFull else Icons.Filled.BatteryStd) { Sys.openBattery(ctx) }
             Chip(d.stats.net, Icons.Filled.Wifi, dot = if (d.stats.net == "Offline") H.Red else acc)
             d.weather?.let { Chip("${it.temp} °C  ${skyText(it.code)}", dot = H.Orange) }
             d.stats.alarm?.let { Chip("Budík ${fmt(it, HM)}", Icons.Filled.Alarm) { Sys.openAlarms(ctx) } }
             Chip("${d.orbs.size} orbov", dot = acc)
             Chip("${d.appCount} aplikácií", Icons.Filled.Apps)
+            }
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
@@ -271,23 +277,23 @@ fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit) 
 }
 
 @Composable
-fun LeftPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onAskCalendar: () -> Unit) {
+fun LeftPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onAskCalendar: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
-    Column(modifier.glass(acc).verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(modifier.holdFor(onHold).glass(acc, strength = s.panelAlpha).verticalScroll(rememberScrollState()).padding(16.dp)) {
         SectionTitle("Dnes")
         Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        if (s.lpClock || (s.weather && s.lpWeather)) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (s.lpClock) Column(Modifier.weight(1f)) {
                 T(fmt(d.now, HM), 50.sp, H.Text, weight = FontWeight.ExtraLight)
                 T(cap(fmt(d.now, DATE)), 11.sp, H.Dim)
-            }
-            if (s.weather) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            } else Spacer(Modifier.weight(1f))
+            if (s.weather && s.lpWeather) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 WeatherView(d.weather, time, 46.dp, showText = false)
                 T(d.weather?.let { "${it.temp} °C" } ?: "–", 12.sp, H.Text)
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (s.lpDevice) Spacer(Modifier.height(14.dp))
+        if (s.lpDevice) Row(verticalAlignment = Alignment.CenterVertically) {
             BatteryRing(d.battery, 58.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -305,21 +311,24 @@ fun LeftPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, o
             }
         }
         Spacer(Modifier.height(14.dp))
-        EventsBlock(d, 3, onAskCalendar)
-        AlarmBlock(d)
-        Spacer(Modifier.height(14.dp))
-        SectionTitle("Naposledy")
-        Spacer(Modifier.height(6.dp))
-        Timeline(d, 4)
+        if (s.lpEvents > 0) EventsBlock(d, s.lpEvents, onAskCalendar)
+        if (s.lpAlarm) AlarmBlock(d)
+        if (s.lpRecent > 0) {
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("Naposledy")
+            Spacer(Modifier.height(6.dp))
+            Timeline(d, s.lpRecent)
+        }
     }
 }
 
 @Composable
-fun RightPanel(d: PanelData, time: FloatState, modifier: Modifier) {
+fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val note by Store.note.collectAsState()
     val apps by Apps.list.collectAsState()
-    Column(modifier.glass(acc).verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(modifier.holdFor(onHold).glass(acc, strength = s.panelAlpha).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        if (s.rpNote) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Poznámka", Modifier.weight(1f))
             Canvas(Modifier.size(44.dp)) { drawAtom(time.floatValue, acc) }
@@ -338,6 +347,8 @@ fun RightPanel(d: PanelData, time: FloatState, modifier: Modifier) {
             )
         }
         Spacer(Modifier.height(16.dp))
+        }
+        if (s.rpStats) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Prehľad", Modifier.weight(1f))
             Canvas(Modifier.size(56.dp, 40.dp)) { drawStack(time.floatValue, acc) }
@@ -372,9 +383,11 @@ fun RightPanel(d: PanelData, time: FloatState, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(16.dp))
+        }
+        if (s.rpLog > 0) {
         SectionTitle("Log")
         Spacer(Modifier.height(6.dp))
-        val log = d.history.take(7)
+        val log = d.history.take(s.rpLog)
         if (log.isEmpty()) T("—", 11.sp, H.Faint)
         log.forEach { l ->
             Row(Modifier.padding(vertical = 2.dp)) {
@@ -382,17 +395,19 @@ fun RightPanel(d: PanelData, time: FloatState, modifier: Modifier) {
                 T(apps.firstOrNull { it.key == l.key }?.label ?: "?", 10.sp, H.Dim)
             }
         }
+        }
     }
 }
 
 @Composable
-fun SearchPill(time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoice: () -> Unit) {
+fun SearchPill(s: Settings, time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoice: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
     Row(
-        modifier.height(54.dp).glass(acc, 27.dp).clickable(onClick = onSearch).padding(horizontal = 8.dp),
+        modifier.height(54.dp).holdFor(onHold).glass(acc, 27.dp, s.panelAlpha).clickable(onClick = onSearch).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onVoice), contentAlignment = Alignment.Center) {
+        if (!s.searchMic) Spacer(Modifier.width(8.dp))
+        if (s.searchMic) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onVoice), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
                 val p = 0.85f + 0.15f * kotlin.math.sin(time.floatValue * 2f)
@@ -425,10 +440,10 @@ private fun Hint(key: String, text: String) {
 
 /** Úzky widget hore: hodiny, dátum, počasie, batéria a najbližšia udalosť. */
 @Composable
-fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onSettings: () -> Unit, onAskCalendar: () -> Unit) {
+fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onSettings: () -> Unit, onAskCalendar: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    Column(modifier.glass(acc).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(modifier.holdFor(onHold).glass(acc, strength = s.panelAlpha).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -437,17 +452,17 @@ fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier,
                 }
                 T(cap(fmt(d.now, DATE)), 11.sp, H.Dim)
             }
-            if (s.weather) WeatherView(d.weather, time, 40.dp)
+            if (s.weather && s.ptWeather) WeatherView(d.weather, time, 40.dp)
             Spacer(Modifier.width(10.dp))
-            BatteryRing(d.battery, 40.dp, 2.5.dp)
+            if (s.ptBattery) BatteryRing(d.battery, 40.dp, 2.5.dp)
             Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Settings, "Nastavenia", tint = H.Dim, modifier = Modifier.size(17.dp))
             }
         }
         val e = d.events.firstOrNull()
         val alarm = d.stats.alarm
-        if (e != null || alarm != null || !Agenda.hasPermission(ctx)) Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        if (s.ptChips && (e != null || alarm != null || !Agenda.hasPermission(ctx))) Spacer(Modifier.height(6.dp))
+        if (s.ptChips) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             if (!Agenda.hasPermission(ctx)) Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
             if (e != null) Chip("${eventLead(e)}  ${e.title}", Icons.Filled.Event, dot = null) { Agenda.open(ctx, e) }
             if (alarm != null) Chip("Budík ${fmt(alarm, HM)}", Icons.Filled.Alarm) { Sys.openAlarms(ctx) }
@@ -457,12 +472,12 @@ fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier,
 
 /** Lišta s naposledy použitými aplikáciami. */
 @Composable
-fun RecentBar(d: PanelData, modifier: Modifier) {
+fun RecentBar(s: Settings, d: PanelData, modifier: Modifier, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    val recent = d.history.map { it.key }.distinct().filter { Apps.find(it) != null }.take(7)
+    val recent = d.history.map { it.key }.distinct().filter { Apps.find(it) != null }.take(s.recentCount)
     Row(
-        modifier.height(54.dp).glass(acc, 22.dp).padding(horizontal = 10.dp),
+        modifier.height(54.dp).holdFor(onHold).glass(acc, 22.dp, s.panelAlpha).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (recent.isEmpty()) T("Tu sa zobrazia naposledy použité aplikácie", 12.sp, H.Faint)
@@ -490,3 +505,33 @@ fun EmptyHint(modifier: Modifier) {
 
 @Composable
 fun FullBox(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) { content() }
+
+/**
+ * Podržanie kdekoľvek na paneli (aj nad tlačidlami v ňom) – po podržaní sa zvyšok dotyku
+ * spotrebuje, takže sa nespustí ťuknutie na prvok pod prstom.
+ */
+fun Modifier.holdFor(onHold: () -> Unit): Modifier = this.then(
+    Modifier.pointerInput(onHold) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val slop = viewConfiguration.touchSlop
+            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                var done = false
+                while (!done) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val ch = ev.changes.firstOrNull { it.id == down.id }
+                    if (ch == null || !ch.pressed || (ch.position - down.position).getDistance() > slop) done = true
+                }
+                true
+            }
+            if (ended == null) {
+                onHold()
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    ev.changes.forEach { it.consume() }
+                    if (ev.changes.none { it.pressed }) break
+                }
+            }
+        }
+    }
+)

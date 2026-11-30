@@ -13,6 +13,8 @@ https://github.com/freerado-dev/foldlauncher/releases/download/orbit/OrbitLaunch
 - **Podržanie orbu** – upraviť (názov, farba, animácia), posunúť, odstrániť.
 - **Podržanie prázdneho miesta** – pridať orb s aplikáciou alebo priečinok, zoznam aplikácií, nastavenia.
 - **Ťuknutie na jadro** – hlasový asistent.
+- **Podržanie panelu, widgetu alebo lišty** – jeho vlastné nastavenia (čo zobrazuje, šírka, priehľadnosť, skrytie).
+- **Rozostup orbov** v nastaveniach zväčší guľu – orby môžu zasahovať aj nad bočné panely.
 - **Ťuknutie do lišty vyhľadávania** – zoznam všetkých aplikácií (iba takto, plocha nemá gesto na zoznam).
 
 ## Rozloženie

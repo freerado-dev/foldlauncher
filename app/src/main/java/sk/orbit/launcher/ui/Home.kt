@@ -56,6 +56,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -99,6 +100,7 @@ private sealed class Ov {
     class Pick(val title: String, val multi: Boolean, val initial: List<String>, val onDone: (List<String>) -> Unit) : Ov()
     class AppMenu(val key: String, val folderId: String?) : Ov()
     class Crash(val text: String) : Ov()
+    class Panel(val kind: PanelKind) : Ov()
 }
 
 @Composable
@@ -231,6 +233,7 @@ fun OrbitRoot() {
         }
     }
 
+    val hold = { k: PanelKind -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.Panel(k) }
     val data = PanelData(now, battery, stats, weather, events, history, orbs, apps.size)
 
     BackHandler(true) { }
@@ -279,45 +282,45 @@ fun OrbitRoot() {
                         )
                     }
                     if (landscape) {
-                        val panelW: Dp = (fullW * 0.24f).coerceIn(210.dp, 310.dp)
+                        val panelW: Dp = (fullW * 0.24f).coerceIn(210.dp, 310.dp) * s.panelWidth
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            if (s.topBar) TopBar(s, data, time) { ov = Ov.Settings }
+                            if (s.topBar) TopBar(s, data, time, { ov = Ov.Settings }) { ov = Ov.Panel(PanelKind.TOP_BAR) }
                             Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
                                 if (s.leftPanel) {
-                                    LeftPanel(s, data, time, Modifier.width(panelW).fillMaxHeight(), askCalendar)
+                                    LeftPanel(s, data, time, Modifier.width(panelW).fillMaxHeight(), askCalendar) { hold(PanelKind.LEFT) }
                                     Spacer(Modifier.width(10.dp))
                                 }
-                                Column(Modifier.weight(1f).fillMaxHeight()) {
-                                    stage(Modifier.weight(1f).fillMaxWidth())
+                                Column(Modifier.weight(1f).fillMaxHeight().zIndex(1f)) {
+                                    stage(Modifier.weight(1f).fillMaxWidth().zIndex(1f))
                                     if (s.recentBar) {
                                         Spacer(Modifier.height(8.dp))
-                                        RecentBar(data, Modifier.fillMaxWidth())
+                                        RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
                                     }
                                     if (s.searchBar) {
                                         Spacer(Modifier.height(8.dp))
-                                        SearchPill(time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) })
+                                        SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) }) { hold(PanelKind.SEARCH) }
                                     }
                                 }
                                 if (s.rightPanel) {
                                     Spacer(Modifier.width(10.dp))
-                                    RightPanel(data, time, Modifier.width(panelW).fillMaxHeight())
+                                    RightPanel(s, data, time, Modifier.width(panelW).fillMaxHeight()) { hold(PanelKind.RIGHT) }
                                 }
                             }
                         }
                     } else {
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp)) {
                             if (s.topWidget) {
-                                PortraitTop(s, data, time, Modifier.fillMaxWidth(), { ov = Ov.Settings }, askCalendar)
+                                PortraitTop(s, data, time, Modifier.fillMaxWidth(), { ov = Ov.Settings }, askCalendar) { hold(PanelKind.PORTRAIT_TOP) }
                                 Spacer(Modifier.height(6.dp))
                             }
-                            stage(Modifier.weight(1f).fillMaxWidth())
+                            stage(Modifier.weight(1f).fillMaxWidth().zIndex(1f))
                             if (s.recentBar) {
                                 Spacer(Modifier.height(6.dp))
-                                RecentBar(data, Modifier.fillMaxWidth())
+                                RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
                             }
                             if (s.searchBar) {
                                 Spacer(Modifier.height(6.dp))
-                                SearchPill(time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) })
+                                SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) }) { hold(PanelKind.SEARCH) }
                             }
                         }
                     }
@@ -427,6 +430,7 @@ private fun Overlays(
             onInfo = { set(Ov.None); Apps.details(ctx, ov.key) },
             onUninstall = { set(Ov.None); Apps.uninstall(ctx, ov.key) },
         )
+        is Ov.Panel -> PanelSettings(ov.kind, close, askCalendar, askLocation) { set(Ov.Settings) }
         is Ov.Crash -> CrashDialog(ov.text) {
             runCatching { File(ctx.filesDir, App.CRASH_FILE).delete() }
             set(Ov.None)

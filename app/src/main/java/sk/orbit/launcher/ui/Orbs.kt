@@ -304,8 +304,10 @@ fun OrbitArea(
         val labelH = 30f * dp
         val radius = ((minOf(size.width, size.height) / 2f) - 8f * dp).coerceAtLeast(60f * dp)
         val d = (radius * 2.3f / sqrt(n.coerceAtLeast(1).toFloat())).coerceIn(44f * dp, 128f * dp) * s.orbScale
-        val R = (radius - d * 0.62f - labelH * 0.5f).coerceAtLeast(50f * dp)
-        val coreR = R * 0.46f
+        val baseR = (radius - d * 0.62f - labelH * 0.5f).coerceAtLeast(50f * dp)
+        // rozostup z nastavení – guľa môže presahovať aj nad bočné panely
+        val R = baseR * s.spread
+        val coreR = baseR * 0.46f
         geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = coreR
         sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)
         sphere.project(c, R, d)

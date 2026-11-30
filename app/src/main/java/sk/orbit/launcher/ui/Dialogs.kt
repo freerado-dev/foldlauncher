@@ -363,14 +363,14 @@ fun OrbEditor(orig: Orb, isNew: Boolean, onDismiss: () -> Unit, onSave: (Orb) ->
 // ======================= NASTAVENIA =======================
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Spacer(Modifier.height(18.dp))
     T(title.uppercase(), 11.sp, LocalAccent.current, weight = FontWeight.Medium, spacing = 2.sp)
     Spacer(Modifier.height(6.dp))
 }
 
 @Composable
-private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
     val acc = LocalAccent.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!value) }.padding(horizontal = 6.dp, vertical = 8.dp),
@@ -391,7 +391,7 @@ private fun Toggle(title: String, sub: String? = null, value: Boolean, onChange:
 }
 
 @Composable
-private fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, label: String, onChange: (Float) -> Unit) {
+internal fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, label: String, onChange: (Float) -> Unit) {
     val acc = LocalAccent.current
     Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
         Row {
@@ -439,6 +439,8 @@ fun SettingsScreen(
                 Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                 SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
                 SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
+                SliderRow("Rozostup orbov (veľkosť gule)", s.spread, 0.6f..2.2f, "${(s.spread * 100).toInt()} %") { v -> Store.update { it.copy(spread = v) } }
+                T("Pri väčšom rozostupe orby zasahujú aj nad bočné panely.", 11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 2)
                 SliderRow("Veľkosť orbov", s.orbScale, 0.6f..1.5f, "${(s.orbScale * 100).toInt()} %") { v -> Store.update { it.copy(orbScale = v) } }
 
                 Section("Na šírku (rozložený Fold)")
@@ -512,4 +514,78 @@ fun CrashDialog(text: String, onDismiss: () -> Unit) {
             GlassButton("Zavrieť", primary = true, modifier = Modifier.weight(1f), onClick = onDismiss)
         }
     }
+}
+
+
+// ======================= NASTAVENIA PANELOV (podržanie) =======================
+
+enum class PanelKind(val title: String) {
+    LEFT("Panel „Dnes“"), RIGHT("Pravý panel"), TOP_BAR("Horná lišta"), PORTRAIT_TOP("Horný widget"),
+    RECENT("Lišta posledných aplikácií"), SEARCH("Lišta vyhľadávania"),
+}
+
+@Composable
+fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onAllSettings: () -> Unit) {
+    val s by Store.settings.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun up(f: (Settings) -> Settings) = Store.update(f)
+    HoloDialog(onDismiss, 460.dp) {
+        DialogTitle(kind.title, "Nastavenia tohto panelu")
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            when (kind) {
+                PanelKind.LEFT -> {
+                    Toggle("Hodiny a dátum", null, s.lpClock) { v -> up { it.copy(lpClock = v) } }
+                    Toggle("Počasie", null, s.lpWeather) { v -> up { it.copy(lpWeather = v) } }
+                    Toggle("Batéria, úložisko a RAM", null, s.lpDevice) { v -> up { it.copy(lpDevice = v) } }
+                    SliderRow("Udalosti z kalendára", s.lpEvents.toFloat(), 0f..6f, if (s.lpEvents == 0) "skryté" else "${s.lpEvents}") { v -> up { it.copy(lpEvents = Math.round(v)) } }
+                    Toggle("Budík", null, s.lpAlarm) { v -> up { it.copy(lpAlarm = v) } }
+                    SliderRow("Naposledy spustené", s.lpRecent.toFloat(), 0f..8f, if (s.lpRecent == 0) "skryté" else "${s.lpRecent}") { v -> up { it.copy(lpRecent = Math.round(v)) } }
+                    if (!Agenda.hasPermission(ctx)) MenuRow(Icons.Filled.Settings, "Povoliť kalendár", onClick = onAskCalendar)
+                    if (s.city.isBlank() && !Weather.hasLocation(ctx)) MenuRow(Icons.Filled.Settings, "Povoliť polohu pre počasie", onClick = onAskLocation)
+                    PanelCommon(s, ::up)
+                    Toggle("Zobraziť tento panel", null, s.leftPanel) { v -> up { it.copy(leftPanel = v) } }
+                }
+                PanelKind.RIGHT -> {
+                    Toggle("Poznámka", null, s.rpNote) { v -> up { it.copy(rpNote = v) } }
+                    Toggle("Prehľad", null, s.rpStats) { v -> up { it.copy(rpStats = v) } }
+                    SliderRow("Riadky logu", s.rpLog.toFloat(), 0f..14f, if (s.rpLog == 0) "skrytý" else "${s.rpLog}") { v -> up { it.copy(rpLog = Math.round(v)) } }
+                    PanelCommon(s, ::up)
+                    Toggle("Zobraziť tento panel", null, s.rightPanel) { v -> up { it.copy(rightPanel = v) } }
+                }
+                PanelKind.TOP_BAR -> {
+                    Toggle("Stavové čipy", "Batéria, Wi-Fi, počasie, budík…", s.topChips) { v -> up { it.copy(topChips = v) } }
+                    Toggle("Sekundy", null, s.seconds) { v -> up { it.copy(seconds = v) } }
+                    Toggle("Zobraziť hornú lištu", null, s.topBar) { v -> up { it.copy(topBar = v) } }
+                }
+                PanelKind.PORTRAIT_TOP -> {
+                    Toggle("Počasie", null, s.ptWeather) { v -> up { it.copy(ptWeather = v) } }
+                    Toggle("Batéria", null, s.ptBattery) { v -> up { it.copy(ptBattery = v) } }
+                    Toggle("Udalosť a budík", null, s.ptChips) { v -> up { it.copy(ptChips = v) } }
+                    Toggle("Sekundy", null, s.seconds) { v -> up { it.copy(seconds = v) } }
+                    if (s.city.isBlank() && !Weather.hasLocation(ctx)) MenuRow(Icons.Filled.Settings, "Povoliť polohu pre počasie", onClick = onAskLocation)
+                    SliderRow("Priehľadnosť skla", s.panelAlpha, 0.2f..1.8f, "${(s.panelAlpha * 100).toInt()} %") { v -> up { it.copy(panelAlpha = v) } }
+                    Toggle("Zobraziť horný widget", null, s.topWidget) { v -> up { it.copy(topWidget = v) } }
+                }
+                PanelKind.RECENT -> {
+                    SliderRow("Počet aplikácií", s.recentCount.toFloat(), 3f..10f, "${s.recentCount}") { v -> up { it.copy(recentCount = Math.round(v)) } }
+                    Toggle("Zobraziť lištu", null, s.recentBar) { v -> up { it.copy(recentBar = v) } }
+                }
+                PanelKind.SEARCH -> {
+                    Toggle("Tlačidlo hlasového asistenta", null, s.searchMic) { v -> up { it.copy(searchMic = v) } }
+                    Toggle("Zobraziť lištu", "Bez nej otvoríš zoznam aplikácií podržaním prázdneho miesta", s.searchBar) { v -> up { it.copy(searchBar = v) } }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton("Všetky nastavenia", Icons.Filled.Settings, modifier = Modifier.weight(1f), onClick = onAllSettings)
+            GlassButton("Hotovo", Icons.Filled.Check, primary = true, modifier = Modifier.weight(1f), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun PanelCommon(s: Settings, up: ((Settings) -> Settings) -> Unit) {
+    SliderRow("Šírka bočných panelov", s.panelWidth, 0.7f..1.4f, "${(s.panelWidth * 100).toInt()} %") { v -> up { it.copy(panelWidth = v) } }
+    SliderRow("Priehľadnosť skla", s.panelAlpha, 0.2f..1.8f, "${(s.panelAlpha * 100).toInt()} %") { v -> up { it.copy(panelAlpha = v) } }
 }

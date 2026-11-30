@@ -53,6 +53,30 @@ data class Settings(
     val seconds: Boolean = true,
     val weather: Boolean = true,
     val city: String = "",
+    // guľa orbov
+    val spread: Float = 1.3f,
+    // panely – spoločné
+    val panelWidth: Float = 1f,
+    val panelAlpha: Float = 1f,
+    // ľavý panel
+    val lpClock: Boolean = true,
+    val lpWeather: Boolean = true,
+    val lpDevice: Boolean = true,
+    val lpEvents: Int = 3,
+    val lpAlarm: Boolean = true,
+    val lpRecent: Int = 4,
+    // pravý panel
+    val rpNote: Boolean = true,
+    val rpStats: Boolean = true,
+    val rpLog: Int = 7,
+    // horná lišta / horný widget
+    val topChips: Boolean = true,
+    val ptWeather: Boolean = true,
+    val ptBattery: Boolean = true,
+    val ptChips: Boolean = true,
+    // spodné lišty
+    val recentCount: Int = 7,
+    val searchMic: Boolean = true,
     val initialized: Boolean = false,
 )
 
@@ -167,6 +191,12 @@ object Store {
         .put("speed", s.speed.toDouble()).put("particles", s.particles.toDouble()).put("orbScale", s.orbScale.toDouble())
         .put("holoIcons", s.holoIcons).put("seconds", s.seconds)
         .put("weather", s.weather).put("city", s.city).put("initialized", s.initialized)
+        .put("spread", s.spread.toDouble()).put("panelWidth", s.panelWidth.toDouble()).put("panelAlpha", s.panelAlpha.toDouble())
+        .put("lpClock", s.lpClock).put("lpWeather", s.lpWeather).put("lpDevice", s.lpDevice).put("lpEvents", s.lpEvents)
+        .put("lpAlarm", s.lpAlarm).put("lpRecent", s.lpRecent)
+        .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
+        .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
+        .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
 
     private fun parseSettings(j: JSONObject): Settings {
         val d = Settings()
@@ -189,6 +219,24 @@ object Store {
             weather = j.optBoolean("weather", d.weather),
             city = j.optString("city", d.city),
             initialized = j.optBoolean("initialized", false),
+            spread = j.optDouble("spread", d.spread.toDouble()).toFloat(),
+            panelWidth = j.optDouble("panelWidth", d.panelWidth.toDouble()).toFloat(),
+            panelAlpha = j.optDouble("panelAlpha", d.panelAlpha.toDouble()).toFloat(),
+            lpClock = j.optBoolean("lpClock", d.lpClock),
+            lpWeather = j.optBoolean("lpWeather", d.lpWeather),
+            lpDevice = j.optBoolean("lpDevice", d.lpDevice),
+            lpEvents = j.optInt("lpEvents", d.lpEvents),
+            lpAlarm = j.optBoolean("lpAlarm", d.lpAlarm),
+            lpRecent = j.optInt("lpRecent", d.lpRecent),
+            rpNote = j.optBoolean("rpNote", d.rpNote),
+            rpStats = j.optBoolean("rpStats", d.rpStats),
+            rpLog = j.optInt("rpLog", d.rpLog),
+            topChips = j.optBoolean("topChips", d.topChips),
+            ptWeather = j.optBoolean("ptWeather", d.ptWeather),
+            ptBattery = j.optBoolean("ptBattery", d.ptBattery),
+            ptChips = j.optBoolean("ptChips", d.ptChips),
+            recentCount = j.optInt("recentCount", d.recentCount),
+            searchMic = j.optBoolean("searchMic", d.searchMic),
         )
     }
 }
