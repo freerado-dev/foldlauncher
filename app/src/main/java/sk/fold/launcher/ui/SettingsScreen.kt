@@ -374,6 +374,9 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                         if (it >= 0.995f) "plné" else "${(it * 100).roundToInt()} % – tapeta presvitá"
                     }) { v -> edit { it.copy(neuBgAlpha = v) } }
                     if (s.neu) NeuColorRow(s)
+                    if (s.neu) SliderRow("Zaoblenie rohov widgetov", s.boxRadius, 0f..40f, 0, {
+                        if (it < 0.5f) "hranaté" else "${it.roundToInt()} dp"
+                    }) { v -> edit { it.copy(boxRadius = v.roundToInt().toFloat()) } }
                     RingSettings(s)
                     SwitchRow("Animácia živých tapiet", "Vypnuté = tapeta je statická (bez lúčov a pohybu), šetrí batériu", s.wallAnimate) { v ->
                         edit { it.copy(wallAnimate = v) }

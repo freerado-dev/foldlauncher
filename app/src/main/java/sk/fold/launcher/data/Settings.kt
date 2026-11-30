@@ -145,6 +145,8 @@ data class Settings(
     val neuBgColor: Long = 0L,
     /** Jas pozadia tém Aesthetic: -1 tmavšie … 0 … +1 bledšie. */
     val neuShade: Float = 0f,
+    /** Zaoblenie rohov boxov s widgetmi v témach Aesthetic (dp). */
+    val boxRadius: Float = 23f,
     /** Mesto pre počasie ("" = poloha telefónu). */
     val weatherCity: String = "",
     val weatherF: Boolean = false,
