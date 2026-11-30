@@ -403,7 +403,8 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                                         .clickable { edit { it.copy(accent = c) } },
                                     contentAlignment = Alignment.Center,
                                 ) { if (c == s.accent) Icon(Icons.Filled.Check, null, tint = Color.White) }
-                            }                            var pick by remember { mutableStateOf(false) }
+                            }
+                            var pick by remember { mutableStateOf(false) }
                             val custom = s.accent !in ACCENTS
                             Box(
                                 Modifier.padding(4.dp).size(40.dp).clip(CircleShape)
@@ -595,7 +596,7 @@ private fun RingSettings(s: Settings) {
             }
         }
     }
-    if (hex) ColorPickerDialog("Vlastná farba kruhu", Color(s.ringColor), onDismiss = { hex = false }) { c ->
+    if (hex) ColorPickerDialog("Farba kruhu", Color(s.ringColor), onDismiss = { hex = false }) { c ->
         edit { it.copy(ringColor = c.toLongArgb()) }
         hex = false
     }
@@ -706,7 +707,7 @@ private fun BeamSettings(ui: LauncherUi, s: Settings) {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-    if (hex) ColorPickerDialog("Vlastná farba lúča", Color(s.beamColor), onDismiss = { hex = false }) { c ->
+    if (hex) ColorPickerDialog("Farba lúča", Color(s.beamColor), onDismiss = { hex = false }) { c ->
         edit { it.copy(beamColor = c.toLongArgb()) }
         hex = false
     }
@@ -744,7 +745,41 @@ private fun ClockColorRow(s: Settings) {
     }
     Text("A = automatická (biela, v téme Hologram tyrkysovo svietiaca)", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
-    if (hex) ColorPickerDialog("Farba písma hodín", Color(s.popupColor), onDismiss = { hex = false }) { c ->
+    if (hex) ColorPickerDialog("Farba písma hodín", Color(if (s.clockColor == 0L) 0xFFFFFFFF else s.clockColor), onDismiss = { hex = false }) { c ->
+        edit { it.copy(clockColor = c.toLongArgb()) }
+        hex = false
+    }
+}
+
+private val POPUP_COLORS: List<Long> = listOf(
+    0xFF1C1C20, 0xFF000000, 0xFF14142A, 0xFF1E2A3A, 0xFF2A1E3A, 0xFF3A1E24,
+    0xFF1E3A2A, 0xFF3A3A3E, 0xFF5B8DEF, 0xFFE8E8EE, 0xFFFFFFFF,
+)
+
+/** Farba pozadia okien a panelov – predvoľby, vlastná HEX farba a priehľadnosť. */
+@Composable
+private fun PopupColorRow(s: Settings) {
+    var hex by remember { mutableStateOf(false) }
+    Text("Farba pozadia okien a panelov", Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
+    Text("Priečinky (okno aj panel) a Váš program", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
+    FlowRow(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+        POPUP_COLORS.forEach { c ->
+            Box(
+                Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(Color(c))
+                    .border(if (c == s.popupColor) 3.dp else 1.dp,
+                        if (c == s.popupColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                    .clickable { edit { it.copy(popupColor = c) } },
+            )
+        }
+        Box(
+            Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { hex = true },
+            contentAlignment = Alignment.Center,
+        ) { PaletteSwatch() }
+    }
+    SliderRow("Priehľadnosť pozadia", s.popupAlpha, 0.5f..1f, 0, { "${(it * 100).roundToInt()} %" }) { v -> edit { it.copy(popupAlpha = v) } }
+    if (hex) ColorPickerDialog("Farba pozadia okien a panelov", Color(s.popupColor), onDismiss = { hex = false }) { c ->
         edit { it.copy(popupColor = c.toLongArgb()) }
         hex = false
     }
@@ -788,7 +823,7 @@ private fun NeuColorRow(s: Settings) {
             else -> "tmavšie ${(-it * 100).roundToInt()} %"
         }
     }) { v -> edit { it.copy(neuShade = if (kotlin.math.abs(v) < 0.02f) 0f else v) } }
-    if (hex) ColorPickerDialog("Vlastná farba", if (s.neuBgColor != 0L) Color(s.neuBgColor) else Neu.Bg, onDismiss = { hex = false }) { c ->
+    if (hex) ColorPickerDialog("Farba pozadia témy", if (s.neuBgColor != 0L) Color(s.neuBgColor) else Neu.Bg, onDismiss = { hex = false }) { c ->
         edit { it.copy(neuBgColor = c.toLongArgb()) }
         hex = false
     }
