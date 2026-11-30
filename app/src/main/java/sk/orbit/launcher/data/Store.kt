@@ -77,16 +77,53 @@ data class Settings(
     // spodné lišty
     val recentCount: Int = 7,
     val searchMic: Boolean = true,
+    // mriežka pri zmene veľkosti panelov
+    val snapGrid: Boolean = true,
+    val gridStep: Float = 16f,
+    // zoznam aplikácií (ako vo Fold Launcheri)
+    val drawerStyle: DrawerStyle = DrawerStyle.LIST,
+    val drawerSort: DrawerSort = DrawerSort.ALPHA,
+    val alphabet: Boolean = true,
+    val autoKeyboard: Boolean = true,
+    val drawerIconSize: Float = 40f,
+    val drawerRecent: Boolean = true,
+    val showWork: Boolean = true,
+    val hidden: Set<String> = emptySet(),
+    val renames: Map<String, String> = emptyMap(),
     val initialized: Boolean = false,
 )
 
 data class Launch(val key: String, val at: Long)
+
+enum class DrawerStyle(val label: String) { LIST("Zoznam"), GRID("Mriežka") }
+enum class DrawerSort(val label: String) { ALPHA("Abecedne"), USAGE("Najpoužívanejšie"), INSTALL("Najnovšie") }
+
+/**
+ * Rozloženie pre jeden displej a orientáciu (vonkajší/vnútorný × na výšku/na šírku).
+ * Rozmery v dp, 0 = automaticky.
+ */
+data class Layout(
+    val spread: Float = 1.3f,
+    val leftW: Float = 0f, val leftH: Float = 0f,
+    val rightW: Float = 0f, val rightH: Float = 0f,
+    val topW: Float = 0f, val topH: Float = 0f,
+    val barsW: Float = 0f,
+)
+
+/** Kľúče profilov rozloženia. */
+object Profiles {
+    fun key(inner: Boolean, landscape: Boolean) = (if (inner) "in" else "out") + (if (landscape) "L" else "P")
+    fun label(key: String) = (if (key.startsWith("in")) "Vnútorný displej" else "Vonkajší displej") +
+        (if (key.endsWith("L")) " · na šírku" else " · na výšku")
+}
 
 object Store {
     val settings = MutableStateFlow(Settings())
     val orbs = MutableStateFlow<List<Orb>>(emptyList())
     val history = MutableStateFlow<List<Launch>>(emptyList())
     val note = MutableStateFlow("")
+    val layouts = MutableStateFlow<Map<String, Layout>>(emptyMap())
+    val usage = MutableStateFlow<Map<String, Int>>(emptyMap())
     private lateinit var prefs: SharedPreferences
 
     fun init(ctx: Context) {
@@ -101,12 +138,38 @@ object Store {
             history.value = (0 until a.length()).map { val o = a.getJSONObject(it); Launch(o.getString("k"), o.getLong("t")) }
         }
         note.value = prefs.getString("note", "") ?: ""
+        runCatching {
+            val o = JSONObject(prefs.getString("layouts", "{}") ?: "{}")
+            layouts.value = o.keys().asSequence().associateWith { k ->
+                val j = o.getJSONObject(k)
+                fun f(n: String, d: Float) = j.optDouble(n, d.toDouble()).toFloat()
+                Layout(f("spread", 1.3f), f("leftW", 0f), f("leftH", 0f), f("rightW", 0f), f("rightH", 0f), f("topW", 0f), f("topH", 0f), f("barsW", 0f))
+            }
+        }
+        runCatching {
+            val o = JSONObject(prefs.getString("usage", "{}") ?: "{}")
+            usage.value = o.keys().asSequence().associateWith { o.getInt(it) }
+        }
     }
 
     // ---------- nastavenia ----------
     fun update(f: (Settings) -> Settings) {
         settings.value = f(settings.value)
         prefs.edit().putString("settings", settingsJson(settings.value).toString()).apply()
+    }
+
+    // ---------- rozloženie podľa displeja ----------
+    fun layout(key: String): Layout = layouts.value[key] ?: Layout(spread = settings.value.spread)
+
+    fun editLayout(key: String, f: (Layout) -> Layout) {
+        layouts.value = layouts.value + (key to f(layout(key)))
+        val o = JSONObject()
+        layouts.value.forEach { (k, l) ->
+            o.put(k, JSONObject().put("spread", l.spread.toDouble()).put("leftW", l.leftW.toDouble()).put("leftH", l.leftH.toDouble())
+                .put("rightW", l.rightW.toDouble()).put("rightH", l.rightH.toDouble()).put("topW", l.topW.toDouble())
+                .put("topH", l.topH.toDouble()).put("barsW", l.barsW.toDouble()))
+        }
+        prefs.edit().putString("layouts", o.toString()).apply()
     }
 
     // ---------- orby ----------
@@ -152,6 +215,10 @@ object Store {
 
     // ---------- história spustení ----------
     fun recordLaunch(key: String) {
+        usage.value = usage.value + (key to ((usage.value[key] ?: 0) + 1))
+        val u = JSONObject()
+        usage.value.forEach { (k, v) -> u.put(k, v) }
+        prefs.edit().putString("usage", u.toString()).apply()
         val l = (listOf(Launch(key, System.currentTimeMillis())) + history.value).take(60)
         history.value = l
         val a = JSONArray()
@@ -197,6 +264,11 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
+        .put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
+        .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
+        .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
+        .put("renames", JSONObject().also { o -> s.renames.forEach { (k, v) -> o.put(k, v) } })
 
     private fun parseSettings(j: JSONObject): Settings {
         val d = Settings()
@@ -237,6 +309,17 @@ object Store {
             ptChips = j.optBoolean("ptChips", d.ptChips),
             recentCount = j.optInt("recentCount", d.recentCount),
             searchMic = j.optBoolean("searchMic", d.searchMic),
+            snapGrid = j.optBoolean("snapGrid", d.snapGrid),
+            gridStep = j.optDouble("gridStep", d.gridStep.toDouble()).toFloat(),
+            drawerStyle = runCatching { DrawerStyle.valueOf(j.optString("drawerStyle")) }.getOrDefault(d.drawerStyle),
+            drawerSort = runCatching { DrawerSort.valueOf(j.optString("drawerSort")) }.getOrDefault(d.drawerSort),
+            alphabet = j.optBoolean("alphabet", d.alphabet),
+            autoKeyboard = j.optBoolean("autoKeyboard", d.autoKeyboard),
+            drawerIconSize = j.optDouble("drawerIconSize", d.drawerIconSize.toDouble()).toFloat(),
+            drawerRecent = j.optBoolean("drawerRecent", d.drawerRecent),
+            showWork = j.optBoolean("showWork", d.showWork),
+            hidden = j.optJSONArray("hidden")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+            renames = j.optJSONObject("renames")?.let { o -> o.keys().asSequence().associateWith { o.getString(it) } } ?: emptyMap(),
         )
     }
 }

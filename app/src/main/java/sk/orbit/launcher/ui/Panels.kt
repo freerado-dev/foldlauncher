@@ -83,6 +83,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 private val SK = Locale.forLanguageTag("sk")
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
@@ -246,7 +247,7 @@ fun Timeline(d: PanelData, max: Int) {
 fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    Row(Modifier.fillMaxWidth().height(44.dp).holdFor(onHold).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(44.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(22.dp)) { drawLogo(time.floatValue, acc) }
         Spacer(Modifier.width(10.dp))
         T("ORBIT", 15.sp, H.Text, weight = FontWeight.Medium, spacing = 3.sp)
@@ -279,7 +280,9 @@ fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, 
 @Composable
 fun LeftPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onAskCalendar: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
-    Column(modifier.holdFor(onHold).glass(acc, strength = s.panelAlpha).verticalScroll(rememberScrollState()).padding(16.dp)) {
+    val ctx = LocalContext.current
+    val scroll = rememberScrollState()
+    Column(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }, { scroll.value == 0 }).glass(acc, strength = s.panelAlpha).verticalScroll(scroll).padding(16.dp)) {
         SectionTitle("Dnes")
         Spacer(Modifier.height(4.dp))
         if (s.lpClock || (s.weather && s.lpWeather)) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -327,7 +330,9 @@ fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, 
     val acc = LocalAccent.current
     val note by Store.note.collectAsState()
     val apps by Apps.list.collectAsState()
-    Column(modifier.holdFor(onHold).glass(acc, strength = s.panelAlpha).verticalScroll(rememberScrollState()).padding(16.dp)) {
+    val ctx = LocalContext.current
+    val scroll = rememberScrollState()
+    Column(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }, { scroll.value == 0 }).glass(acc, strength = s.panelAlpha).verticalScroll(scroll).padding(16.dp)) {
         if (s.rpNote) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Poznámka", Modifier.weight(1f))
@@ -402,8 +407,9 @@ fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, 
 @Composable
 fun SearchPill(s: Settings, time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoice: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
+    val ctx = LocalContext.current
     Row(
-        modifier.height(54.dp).holdFor(onHold).glass(acc, 27.dp, s.panelAlpha).clickable(onClick = onSearch).padding(horizontal = 8.dp),
+        modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, 27.dp, s.panelAlpha).clickable(onClick = onSearch).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!s.searchMic) Spacer(Modifier.width(8.dp))
@@ -443,7 +449,7 @@ private fun Hint(key: String, text: String) {
 fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onSettings: () -> Unit, onAskCalendar: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    Column(modifier.holdFor(onHold).glass(acc, strength = s.panelAlpha).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, strength = s.panelAlpha).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -477,7 +483,7 @@ fun RecentBar(s: Settings, d: PanelData, modifier: Modifier, onHold: () -> Unit)
     val ctx = LocalContext.current
     val recent = d.history.map { it.key }.distinct().filter { Apps.find(it) != null }.take(s.recentCount)
     Row(
-        modifier.height(54.dp).holdFor(onHold).glass(acc, 22.dp, s.panelAlpha).padding(horizontal = 10.dp),
+        modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, 22.dp, s.panelAlpha).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (recent.isEmpty()) T("Tu sa zobrazia naposledy použité aplikácie", 12.sp, H.Faint)
@@ -507,29 +513,41 @@ fun EmptyHint(modifier: Modifier) {
 fun FullBox(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) { content() }
 
 /**
- * Podržanie kdekoľvek na paneli (aj nad tlačidlami v ňom) – po podržaní sa zvyšok dotyku
- * spotrebuje, takže sa nespustí ťuknutie na prvok pod prstom.
+ * Gestá panelu (pozoruje dotyk ešte pred prvkami v ňom):
+ * - podržanie kdekoľvek → nastavenia panelu (zvyšok dotyku sa spotrebuje, aby sa nespustil prvok pod prstom),
+ * - potiahnutie zhora nadol → systémový panel notifikácií (pri posúvateľnom paneli len keď je na začiatku).
  */
-fun Modifier.holdFor(onHold: () -> Unit): Modifier = this.then(
+fun Modifier.holdFor(onHold: () -> Unit, onPull: (() -> Unit)? = null, canPull: () -> Boolean = { true }): Modifier = this.then(
     Modifier.pointerInput(onHold) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val slop = viewConfiguration.touchSlop
-            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                var done = false
-                while (!done) {
-                    val ev = awaitPointerEvent(PointerEventPass.Initial)
-                    val ch = ev.changes.firstOrNull { it.id == down.id }
-                    if (ch == null || !ch.pressed || (ch.position - down.position).getDistance() > slop) done = true
+            val longMs = viewConfiguration.longPressTimeoutMillis
+            val pullPx = 56.dp.toPx()
+            var moved = false
+            var pulled = false
+            var last = down.uptimeMillis
+            val startOk = canPull()
+            while (true) {
+                val ev = if (!moved) withTimeoutOrNull((longMs - (last - down.uptimeMillis)).coerceAtLeast(1L)) { awaitPointerEvent(PointerEventPass.Initial) }
+                else awaitPointerEvent(PointerEventPass.Initial)
+                if (ev == null) {
+                    onHold()
+                    while (true) {
+                        val e2 = awaitPointerEvent(PointerEventPass.Initial)
+                        e2.changes.forEach { it.consume() }
+                        if (e2.changes.none { it.pressed }) break
+                    }
+                    break
                 }
-                true
-            }
-            if (ended == null) {
-                onHold()
-                while (true) {
-                    val ev = awaitPointerEvent(PointerEventPass.Initial)
-                    ev.changes.forEach { it.consume() }
-                    if (ev.changes.none { it.pressed }) break
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                last = ch.uptimeMillis
+                if (!ch.pressed) break
+                val d = ch.position - down.position
+                if (!moved && d.getDistance() > slop) moved = true
+                if (moved && !pulled && onPull != null && startOk && d.y > pullPx && d.y > abs(d.x) * 1.4f) {
+                    pulled = true
+                    onPull()
                 }
             }
         }

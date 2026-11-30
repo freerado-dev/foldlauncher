@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -202,24 +203,91 @@ fun OrbMenu(o: Orb, onDismiss: () -> Unit, onOpen: () -> Unit, onEdit: () -> Uni
     }
 }
 
-/** Menu aplikácie zo zoznamu alebo z priečinka. */
+/** Menu aplikácie zo zoznamu alebo z priečinka (skratky, orb, premenovať, skryť…). */
 @Composable
 fun AppMenu(
     key: String, folderId: String?, folders: List<Orb>, onDismiss: () -> Unit,
     onAddOrb: () -> Unit, onAddTo: (Orb) -> Unit, onRemoveFromFolder: () -> Unit, onInfo: () -> Unit, onUninstall: () -> Unit,
+    onRename: () -> Unit, onHide: () -> Unit,
 ) {
     val a = Apps.find(key)
-    HoloDialog(onDismiss, 400.dp) {
-        DialogTitle(a?.label ?: "Aplikácia", a?.pkg, key)
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val st by Store.settings.collectAsState()
+    val shortcuts = remember(key) { a?.let { Apps.shortcuts(it) } ?: emptyList() }
+    HoloDialog(onDismiss, 420.dp) {
+        DialogTitle(a?.let { sk.orbit.launcher.data.labelOf(it, st) } ?: "Aplikácia", a?.pkg, key)
+        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+            shortcuts.forEach { sc ->
+                val icon by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sc.id) { value = Apps.shortcutIcon(ctx, sc) }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { Apps.startShortcut(ctx, sc); onDismiss() }
+                        .padding(horizontal = 10.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(22.dp)) { icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                    Spacer(Modifier.width(14.dp))
+                    T(sc.shortLabel?.toString() ?: sc.id, 14.sp, H.Text)
+                }
+            }
+            if (shortcuts.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(LocalAccent.current.copy(alpha = 0.15f)))
             MenuRow(Icons.Filled.Workspaces, "Pridať ako samostatný orb", onClick = onAddOrb)
             if (folderId != null) MenuRow(Icons.Filled.RemoveCircleOutline, "Odobrať z priečinka", onClick = onRemoveFromFolder)
             folders.filter { it.id != folderId }.forEach { f ->
                 MenuRow(Icons.Filled.CreateNewFolder, "Pridať do „${f.name.ifBlank { "Priečinok" }}“", onClick = { onAddTo(f) })
             }
+            MenuRow(Icons.Filled.Edit, "Premenovať", onClick = onRename)
+            MenuRow(Icons.Filled.VisibilityOff, "Skryť zo zoznamu", onClick = onHide)
             MenuRow(Icons.Filled.Info, "Informácie o aplikácii", onClick = onInfo)
             MenuRow(Icons.Filled.DeleteForever, "Odinštalovať", danger = true, onClick = onUninstall)
         }
+    }
+}
+
+/** Premenovanie aplikácie (platí v zozname aj na orboch). */
+@Composable
+fun RenameDialog(key: String, onDismiss: () -> Unit) {
+    val st by Store.settings.collectAsState()
+    val a = Apps.find(key)
+    var name by remember { mutableStateOf(st.renames[key] ?: a?.label ?: "") }
+    HoloDialog(onDismiss, 420.dp) {
+        DialogTitle("Premenovať", a?.label, key)
+        GlassField(name, { name = it }, a?.label ?: "Názov")
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton("Pôvodný", modifier = Modifier.weight(1f)) {
+                Store.update { it.copy(renames = it.renames - key) }; onDismiss()
+            }
+            GlassButton("Uložiť", Icons.Filled.Check, primary = true, modifier = Modifier.weight(1f)) {
+                val n = name.trim()
+                Store.update { it.copy(renames = if (n.isBlank() || n == a?.label) it.renames - key else it.renames + (key to n)) }
+                onDismiss()
+            }
+        }
+    }
+}
+
+/** Zoznam skrytých aplikácií s možnosťou ich znova zobraziť. */
+@Composable
+fun HiddenAppsDialog(onDismiss: () -> Unit) {
+    val st by Store.settings.collectAsState()
+    val apps by Apps.list.collectAsState()
+    HoloDialog(onDismiss, 460.dp) {
+        DialogTitle("Skryté aplikácie", "${st.hidden.size}")
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            if (st.hidden.isEmpty()) T("Žiadne skryté aplikácie. Skryť ich môžeš podržaním v zozname aplikácií.", 13.sp, H.Dim, lines = 3)
+            st.hidden.forEach { k ->
+                val a = apps.firstOrNull { it.key == k }
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val ic = rememberIcon(k)
+                    Box(Modifier.size(34.dp)) { if (ic != null) Image(ic, null, Modifier.fillMaxSize()) }
+                    Spacer(Modifier.width(12.dp))
+                    T(a?.label ?: k.substringBefore('/'), 14.sp, H.Text, Modifier.weight(1f))
+                    GlassButton("Zobraziť") { Store.update { it.copy(hidden = it.hidden - k) } }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        GlassButton("Hotovo", Icons.Filled.Check, primary = true, modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
 
@@ -405,9 +473,13 @@ internal fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRa
 
 @Composable
 fun SettingsScreen(
-    onClose: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onDefaultLauncher: () -> Unit, onResetOrbs: () -> Unit,
+    profile: String, onClose: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onDefaultLauncher: () -> Unit, onResetOrbs: () -> Unit,
+    onEditLayout: () -> Unit,
 ) {
     val s by Store.settings.collectAsState()
+    val layouts by Store.layouts.collectAsState()
+    val lay = layouts[profile] ?: Store.layout(profile)
+    var showHidden by remember { mutableStateOf(false) }
     val werr by Weather.error.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val acc = LocalAccent.current
@@ -439,9 +511,18 @@ fun SettingsScreen(
                 Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                 SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
                 SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
-                SliderRow("Rozostup orbov (veľkosť gule)", s.spread, 0.6f..2.2f, "${(s.spread * 100).toInt()} %") { v -> Store.update { it.copy(spread = v) } }
-                T("Pri väčšom rozostupe orby zasahujú aj nad bočné panely.", 11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 2)
+                SliderRow("Rozostup orbov (veľkosť gule)", lay.spread, 0.6f..2.2f, "${(lay.spread * 100).toInt()} %") { v -> Store.editLayout(profile) { it.copy(spread = v) } }
+                T("Platí pre: ${sk.orbit.launcher.data.Profiles.label(profile)}. Každý displej a orientácia má vlastný rozostup. Pri väčšom rozostupe orby zasahujú aj nad panely.",
+                    11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
                 SliderRow("Veľkosť orbov", s.orbScale, 0.6f..1.5f, "${(s.orbScale * 100).toInt()} %") { v -> Store.update { it.copy(orbScale = v) } }
+
+                Section("Rozloženie panelov")
+                MenuRow(Icons.Filled.Edit, "Upraviť veľkosť panelov a widgetov", onClick = onEditLayout)
+                T("Úprava platí pre aktuálny displej a orientáciu: ${sk.orbit.launcher.data.Profiles.label(profile)}.", 11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 2)
+                Toggle("Prichytávať k mriežke", "Pri zmene veľkosti sa rozmery zarovnajú na mriežku", s.snapGrid) { v -> Store.update { it.copy(snapGrid = v) } }
+                if (s.snapGrid) Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(8f, 12f, 16f, 24f, 32f).forEach { g -> Pill("${g.toInt()} dp", s.gridStep == g) { Store.update { it.copy(gridStep = g) } } }
+                }
 
                 Section("Na šírku (rozložený Fold)")
                 Toggle("Horná lišta", "Logo, stavové čipy, hodiny", s.topBar) { v -> Store.update { it.copy(topBar = v) } }
@@ -475,6 +556,26 @@ fun SettingsScreen(
                     if (werr != null) T(werr ?: "", 11.sp, H.Orange, Modifier.padding(6.dp))
                 }
 
+                Section("Zoznam aplikácií")
+                T("Štýl", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sk.orbit.launcher.data.DrawerStyle.entries.forEach { v -> Pill(v.label, s.drawerStyle == v) { Store.update { it.copy(drawerStyle = v) } } }
+                }
+                Spacer(Modifier.height(10.dp))
+                T("Zoradiť", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sk.orbit.launcher.data.DrawerSort.entries.forEach { v -> Pill(v.label, s.drawerSort == v) { Store.update { it.copy(drawerSort = v) } } }
+                }
+                Spacer(Modifier.height(6.dp))
+                Toggle("Naposledy použité hore", null, s.drawerRecent) { v -> Store.update { it.copy(drawerRecent = v) } }
+                Toggle("Aplikácie pracovného profilu", null, s.showWork) { v -> Store.update { it.copy(showWork = v) } }
+                Toggle("Abecedný posuvník", "S vlnou písmen; ovládať sa dá aj z ľavého okraja", s.alphabet) { v -> Store.update { it.copy(alphabet = v) } }
+                Toggle("Hneď zobraziť klávesnicu", null, s.autoKeyboard) { v -> Store.update { it.copy(autoKeyboard = v) } }
+                SliderRow("Veľkosť ikon", s.drawerIconSize, 28f..64f, "${s.drawerIconSize.toInt()} dp") { v -> Store.update { it.copy(drawerIconSize = Math.round(v).toFloat()) } }
+                MenuRow(Icons.Filled.VisibilityOff, "Skryté aplikácie (${s.hidden.size})") { showHidden = true }
+
                 Section("Povolenia")
                 Toggle("Kalendár", "Udalosti v paneli a widgete", Agenda.hasPermission(ctx)) { onAskCalendar() }
 
@@ -487,6 +588,7 @@ fun SettingsScreen(
             }
         }
     }
+    if (showHidden) HiddenAppsDialog { showHidden = false }
     if (confirmReset) HoloDialog({ confirmReset = false }, 380.dp) {
         DialogTitle("Obnoviť orby?", "Tvoje orby a priečinky sa nahradia predvolenými.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -525,13 +627,14 @@ enum class PanelKind(val title: String) {
 }
 
 @Composable
-fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onAllSettings: () -> Unit) {
+fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onAllSettings: () -> Unit, onEditLayout: () -> Unit) {
     val s by Store.settings.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     fun up(f: (Settings) -> Settings) = Store.update(f)
     HoloDialog(onDismiss, 460.dp) {
         DialogTitle(kind.title, "Nastavenia tohto panelu")
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            MenuRow(Icons.Filled.Edit, "Zmeniť veľkosť (voľne alebo podľa mriežky)", onClick = onEditLayout)
             when (kind) {
                 PanelKind.LEFT -> {
                     Toggle("Hodiny a dátum", null, s.lpClock) { v -> up { it.copy(lpClock = v) } }

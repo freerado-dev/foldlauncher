@@ -61,6 +61,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -78,6 +79,7 @@ import sk.orbit.launcher.data.Agenda
 import sk.orbit.launcher.data.Apps
 import sk.orbit.launcher.data.Device
 import sk.orbit.launcher.data.Orb
+import sk.orbit.launcher.data.Profiles
 import sk.orbit.launcher.data.Settings
 import sk.orbit.launcher.data.Store
 import sk.orbit.launcher.data.Sys
@@ -101,6 +103,7 @@ private sealed class Ov {
     class AppMenu(val key: String, val folderId: String?) : Ov()
     class Crash(val text: String) : Ov()
     class Panel(val kind: PanelKind) : Ov()
+    class Rename(val key: String) : Ov()
 }
 
 @Composable
@@ -116,6 +119,8 @@ fun OrbitRoot() {
     val apps by Apps.list.collectAsState()
     val weather by Weather.state.collectAsState()
     val events by Agenda.events.collectAsState()
+    val layouts by Store.layouts.collectAsState()
+    var editMode by remember { mutableStateOf(false) }
     val acc = Accents.getOrElse(s.accent) { Accents[0] }
 
     // ---------- čas animácií (beží len keď je launcher viditeľný) ----------
@@ -191,9 +196,10 @@ fun OrbitRoot() {
     }
     fun openDrawer(search: Boolean) {
         scope.launch {
-            if (search) runCatching { focus.requestFocus() }
+            val kb = search && s.autoKeyboard
+            if (kb) runCatching { focus.requestFocus() }
             drawer.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f))
-            if (search) runCatching { focus.requestFocus(); keyboard?.show() }
+            if (kb) runCatching { focus.requestFocus(); keyboard?.show() }
         }
     }
     fun closeDrawer(instant: Boolean = false) {
@@ -213,6 +219,7 @@ fun OrbitRoot() {
         Bus.home.collect {
             ov = Ov.None
             folderId = null
+            editMode = false
             if (drawer.value > 0f) closeDrawer()
         }
     }
@@ -239,12 +246,16 @@ fun OrbitRoot() {
     BackHandler(true) { }
     BackHandler(drawerShown) { closeDrawer() }
     BackHandler(folder != null) { folderId = null }
+    BackHandler(editMode) { editMode = false }
 
     CompositionLocalProvider(LocalAccent provides acc) {
         MaterialTheme(colorScheme = darkColorScheme(primary = acc)) {
             BoxWithConstraints(Modifier.fillMaxSize().background(H.Bg)) {
                 val landscape = maxWidth > maxHeight * 1.05f
                 val fullW = maxWidth
+                val inner = LocalConfiguration.current.smallestScreenWidthDp >= 600
+                val profile = Profiles.key(inner, landscape)
+                val lay = layouts[profile] ?: Store.layout(profile)
                 heightPx = constraints.maxHeight.toFloat()
                 SpaceBackground(time, acc, s.particles, Modifier.fillMaxSize())
 
@@ -263,7 +274,7 @@ fun OrbitRoot() {
                 ) {
                     val stage: @Composable (Modifier) -> Unit = { m ->
                         CenterStage(
-                            m, orbs, folder, s, time, galaxy,
+                            m, orbs, folder, s, time, galaxy, lay.spread,
                             onOrb = { o -> if (o.folder) folderId = o.id else launch(o.app) },
                             onOrbLong = { o -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) },
                             onCore = { Sys.voice(ctx) },
@@ -281,47 +292,67 @@ fun OrbitRoot() {
                             onFolderEdit = { folder?.let { ov = Ov.Edit(it, false) } },
                         )
                     }
+                    val stageZ = if (editMode) 0f else 1f
+                    if (editMode) GridOverlay(s, Modifier.fillMaxSize())
+                    val commitBars = { w: Float, _: Float -> Store.editLayout(profile) { it.copy(barsW = w) } }
+                    val bars: @Composable () -> Unit = {
+                        if (s.recentBar) {
+                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT, symmetric = true, minW = 200f, onCommit = commitBars) {
+                                    RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
+                                }
+                            }
+                        }
+                        if (s.searchBar) {
+                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT, symmetric = true, minW = 200f, onCommit = commitBars) {
+                                    SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) }) { hold(PanelKind.SEARCH) }
+                                }
+                            }
+                        }
+                    }
                     if (landscape) {
                         val panelW: Dp = (fullW * 0.24f).coerceIn(210.dp, 310.dp) * s.panelWidth
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            if (s.topBar) TopBar(s, data, time, { ov = Ov.Settings }) { ov = Ov.Panel(PanelKind.TOP_BAR) }
+                            if (s.topBar) TopBar(s, data, time, { ov = Ov.Settings }) { hold(PanelKind.TOP_BAR) }
                             Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
                                 if (s.leftPanel) {
-                                    LeftPanel(s, data, time, Modifier.width(panelW).fillMaxHeight(), askCalendar) { hold(PanelKind.LEFT) }
+                                    ResizeBox(editMode, s, lay.leftW, lay.leftH, panelW, null, Edge.RIGHT or Edge.BOTTOM, minW = 160f,
+                                        onCommit = { w, h -> Store.editLayout(profile) { it.copy(leftW = w, leftH = h) } }) {
+                                        LeftPanel(s, data, time, Modifier.fillMaxSize(), askCalendar) { hold(PanelKind.LEFT) }
+                                    }
                                     Spacer(Modifier.width(10.dp))
                                 }
-                                Column(Modifier.weight(1f).fillMaxHeight().zIndex(1f)) {
-                                    stage(Modifier.weight(1f).fillMaxWidth().zIndex(1f))
-                                    if (s.recentBar) {
-                                        Spacer(Modifier.height(8.dp))
-                                        RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
-                                    }
-                                    if (s.searchBar) {
-                                        Spacer(Modifier.height(8.dp))
-                                        SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) }) { hold(PanelKind.SEARCH) }
-                                    }
+                                Column(Modifier.weight(1f).fillMaxHeight().zIndex(stageZ)) {
+                                    stage(Modifier.weight(1f).fillMaxWidth().zIndex(stageZ))
+                                    bars()
                                 }
                                 if (s.rightPanel) {
                                     Spacer(Modifier.width(10.dp))
-                                    RightPanel(s, data, time, Modifier.width(panelW).fillMaxHeight()) { hold(PanelKind.RIGHT) }
+                                    ResizeBox(editMode, s, lay.rightW, lay.rightH, panelW, null, Edge.LEFT or Edge.BOTTOM, minW = 160f,
+                                        onCommit = { w, h -> Store.editLayout(profile) { it.copy(rightW = w, rightH = h) } }) {
+                                        RightPanel(s, data, time, Modifier.fillMaxSize()) { hold(PanelKind.RIGHT) }
+                                    }
                                 }
                             }
                         }
                     } else {
                         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp)) {
                             if (s.topWidget) {
-                                PortraitTop(s, data, time, Modifier.fillMaxWidth(), { ov = Ov.Settings }, askCalendar) { hold(PanelKind.PORTRAIT_TOP) }
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    ResizeBox(editMode, s, lay.topW, lay.topH, null, Dp.Unspecified, Edge.RIGHT or Edge.BOTTOM, symmetric = true,
+                                        minW = 200f, minH = 60f,
+                                        onCommit = { w, h -> Store.editLayout(profile) { it.copy(topW = w, topH = h) } }) {
+                                        PortraitTop(s, data, time, if (lay.topH > 0f) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                                            { ov = Ov.Settings }, askCalendar) { hold(PanelKind.PORTRAIT_TOP) }
+                                    }
+                                }
                                 Spacer(Modifier.height(6.dp))
                             }
-                            stage(Modifier.weight(1f).fillMaxWidth().zIndex(1f))
-                            if (s.recentBar) {
-                                Spacer(Modifier.height(6.dp))
-                                RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
-                            }
-                            if (s.searchBar) {
-                                Spacer(Modifier.height(6.dp))
-                                SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) }) { hold(PanelKind.SEARCH) }
-                            }
+                            stage(Modifier.weight(1f).fillMaxWidth().zIndex(stageZ))
+                            bars()
                         }
                     }
                 }
@@ -329,15 +360,18 @@ fun OrbitRoot() {
                 // ----- zoznam aplikácií -----
                 if (drawerShown) Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - drawer.value) * size.height }) {
                     AppDrawer(
-                        drawer, heightPx, query, { query = it }, focus, s.holoIcons,
+                        drawer, query, { query = it }, focus, s,
                         onDrag = { dragDrawer(it) }, onSettle = { settle(it) },
                         onLaunch = { a -> launch(a.key) },
-                        onLong = { a -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.AppMenu(a.key, null) },
+                        onLong = { a -> ov = Ov.AppMenu(a.key, null) },
+                        onSettings = { ov = Ov.Settings },
                     )
                 }
 
+                if (editMode) EditToolbar(s, profile, lay, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.systemBars).padding(top = 52.dp, start = 12.dp, end = 12.dp)) { editMode = false }
+
                 // ----- dialógy -----
-                Overlays(ov, { ov = it }, orbs, askCalendar, askLocation, makeDefault, onOpenFolder = { folderId = it }, onLaunch = { launch(it) },
+                Overlays(ov, { ov = it }, orbs, profile, { editMode = true; folderId = null }, askCalendar, askLocation, makeDefault, onOpenFolder = { folderId = it }, onLaunch = { launch(it) },
                     onDrawer = { openDrawer(false) })
             }
         }
@@ -347,7 +381,7 @@ fun OrbitRoot() {
 /** Stred plochy – orby a nad nimi okno otvoreného priečinka. */
 @Composable
 private fun CenterStage(
-    modifier: Modifier, orbs: List<Orb>, folder: Orb?, s: Settings, time: FloatState, galaxy: Galaxy,
+    modifier: Modifier, orbs: List<Orb>, folder: Orb?, s: Settings, time: FloatState, galaxy: Galaxy, spread: Float,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
     onCloseFolder: () -> Unit, onLaunch: (String) -> Unit, onFolderAppLong: (String) -> Unit, onFolderAdd: () -> Unit, onFolderEdit: () -> Unit,
 ) {
@@ -356,7 +390,7 @@ private fun CenterStage(
     if (folder != null) last = folder
     Box(modifier) {
         OrbitArea(
-            orbs, s, time, galaxy,
+            orbs, s, time, galaxy, spread,
             Modifier.fillMaxSize().graphicsLayer {
                 val b = blur.value
                 alpha = 1f - 0.55f * b
@@ -380,7 +414,7 @@ private fun CenterStage(
 
 @Composable
 private fun Overlays(
-    ov: Ov, set: (Ov) -> Unit, orbs: List<Orb>,
+    ov: Ov, set: (Ov) -> Unit, orbs: List<Orb>, profile: String, onEditLayout: () -> Unit,
     askCalendar: () -> Unit, askLocation: () -> Unit, makeDefault: () -> Unit,
     onOpenFolder: (String) -> Unit, onLaunch: (String) -> Unit, onDrawer: () -> Unit,
 ) {
@@ -402,12 +436,13 @@ private fun Overlays(
             onSettings = { set(Ov.Settings) },
         )
         Ov.Settings -> SettingsScreen(
-            close, askCalendar, askLocation, makeDefault,
+            profile, close, askCalendar, askLocation, makeDefault,
             onResetOrbs = {
                 Store.setOrbs(emptyList())
                 Store.update { it.copy(initialized = false) }
                 Apps.reload()
             },
+            onEditLayout = { set(Ov.None); onEditLayout() },
         )
         is Ov.OrbMenu -> OrbMenu(
             ov.o, close,
@@ -429,8 +464,15 @@ private fun Overlays(
             onRemoveFromFolder = { ov.folderId?.let { Store.removeFromFolder(it, ov.key) }; set(Ov.None) },
             onInfo = { set(Ov.None); Apps.details(ctx, ov.key) },
             onUninstall = { set(Ov.None); Apps.uninstall(ctx, ov.key) },
+            onRename = { set(Ov.Rename(ov.key)) },
+            onHide = {
+                Store.update { it.copy(hidden = it.hidden + ov.key) }
+                toast("Skryté – zobrazíš v Nastavenia → Skryté aplikácie")
+                set(Ov.None)
+            },
         )
-        is Ov.Panel -> PanelSettings(ov.kind, close, askCalendar, askLocation) { set(Ov.Settings) }
+        is Ov.Rename -> RenameDialog(ov.key, close)
+        is Ov.Panel -> PanelSettings(ov.kind, close, askCalendar, askLocation, { set(Ov.Settings) }) { set(Ov.None); onEditLayout() }
         is Ov.Crash -> CrashDialog(ov.text) {
             runCatching { File(ctx.filesDir, App.CRASH_FILE).delete() }
             set(Ov.None)

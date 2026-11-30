@@ -201,7 +201,7 @@ class Sphere {
 /** Stredná časť plochy – jadro a guľa orbov, ktorou sa dá otáčať prstom. */
 @Composable
 fun OrbitArea(
-    orbs: List<Orb>, s: Settings, time: FloatState, galaxy: Galaxy, modifier: Modifier,
+    orbs: List<Orb>, s: Settings, time: FloatState, galaxy: Galaxy, spread: Float, modifier: Modifier,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
 ) {
     val acc = LocalAccent.current
@@ -219,9 +219,9 @@ fun OrbitArea(
     }
     // popisky
     val tm = rememberTextMeasurer()
-    val labels = remember(orbs, apps) {
+    val labels = remember(orbs, apps, s.renames) {
         orbs.map { o ->
-            val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.label ?: if (o.folder) "Priečinok" else "Aplikácia" }
+            val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.let { sk.orbit.launcher.data.labelOf(it, s) } ?: if (o.folder) "Priečinok" else "Aplikácia" }
             tm.measure(if (o.folder) "$name · ${o.apps.size}" else name, TextStyle(color = H.Text, fontSize = 11.sp))
         }
     }
@@ -306,7 +306,7 @@ fun OrbitArea(
         val d = (radius * 2.3f / sqrt(n.coerceAtLeast(1).toFloat())).coerceIn(44f * dp, 128f * dp) * s.orbScale
         val baseR = (radius - d * 0.62f - labelH * 0.5f).coerceAtLeast(50f * dp)
         // rozostup z nastavení – guľa môže presahovať aj nad bočné panely
-        val R = baseR * s.spread
+        val R = baseR * spread
         val coreR = baseR * 0.46f
         geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = coreR
         sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)

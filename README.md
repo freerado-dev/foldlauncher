@@ -14,7 +14,10 @@ https://github.com/freerado-dev/foldlauncher/releases/download/orbit/OrbitLaunch
 - **Podržanie prázdneho miesta** – pridať orb s aplikáciou alebo priečinok, zoznam aplikácií, nastavenia.
 - **Ťuknutie na jadro** – hlasový asistent.
 - **Podržanie panelu, widgetu alebo lišty** – jeho vlastné nastavenia (čo zobrazuje, šírka, priehľadnosť, skrytie).
-- **Rozostup orbov** v nastaveniach zväčší guľu – orby môžu zasahovať aj nad bočné panely.
+- **Rozostup orbov** – zvlášť pre vonkajší/vnútorný displej a na výšku/na šírku; orby môžu zasahovať aj nad panely.
+- **Zmena veľkosti panelov a widgetov** (podrž panel → Zmeniť veľkosť) – voľne alebo prichytené k mriežke, zvlášť pre každý displej a orientáciu.
+- **Potiahnutie nadol po paneli, widgete alebo lište** – systémový panel notifikácií.
+- **Zoznam aplikácií** ako vo Fold Launcheri: zoznam s písmenami alebo mriežka, abecedný posuvník s vlnou (aj z ľavého okraja), naposledy použité, triedenie, skratky aplikácií, premenovanie a skrývanie.
 - **Ťuknutie do lišty vyhľadávania** – zoznam všetkých aplikácií (iba takto, plocha nemá gesto na zoznam).
 
 ## Rozloženie

@@ -33,6 +33,7 @@ class AppInfo(
     val user: UserHandle,
     val work: Boolean,
     val info: LauncherActivityInfo,
+    val installed: Long = 0,
 ) {
     val pkg: String get() = component.packageName
     val sortKey: String = norm(label)
@@ -40,6 +41,15 @@ class AppInfo(
 
 private val MARKS = Regex("\\p{Mn}+")
 fun norm(t: String): String = MARKS.replace(Normalizer.normalize(t, Normalizer.Form.NFD), "").lowercase()
+
+/** Názov aplikácie s ohľadom na premenovanie. */
+fun labelOf(a: AppInfo, s: Settings): String = s.renames[a.key]?.takeIf { it.isNotBlank() } ?: a.label
+
+/** Písmeno pre abecedný posuvník. */
+fun letterOf(label: String): String {
+    val c = norm(label).firstOrNull()?.uppercaseChar() ?: return "#"
+    return if (c.isLetter()) c.toString() else "#"
+}
 
 object Apps {
     private lateinit var la: LauncherApps
@@ -77,13 +87,17 @@ object Apps {
     fun reload() = exec.execute {
         val out = ArrayList<AppInfo>()
         val me = Process.myUserHandle()
+        val pm = ctx.packageManager
+        val inst = HashMap<String, Long>()
         for (user in um.userProfiles) {
             val serial = um.getSerialNumberForUser(user)
             val acts = runCatching { la.getActivityList(null, user) }.getOrNull() ?: continue
             for (i in acts) {
                 if (i.componentName.packageName == ctx.packageName) continue
-                out += AppInfo(key(i.componentName, serial), i.label?.toString() ?: i.componentName.packageName,
-                    i.componentName, user, user != me, i)
+                val pkg = i.componentName.packageName
+                val t = inst.getOrPut(pkg) { runCatching { pm.getPackageInfo(pkg, 0).firstInstallTime }.getOrDefault(0L) }
+                out += AppInfo(key(i.componentName, serial), i.label?.toString() ?: pkg,
+                    i.componentName, user, user != me, i, t)
             }
         }
         out.sortBy { it.sortKey }
@@ -115,6 +129,23 @@ object Apps {
         runCatching {
             c.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${a.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    // ---------- skratky aplikácií (po podržaní) ----------
+    fun shortcuts(a: AppInfo): List<android.content.pm.ShortcutInfo> = runCatching {
+        if (!la.hasShortcutHostPermission()) return emptyList()
+        val q = LauncherApps.ShortcutQuery().setPackage(a.pkg).setActivity(a.component)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+        (la.getShortcuts(q, a.user) ?: emptyList()).filter { it.isEnabled }.sortedBy { it.rank }.take(6)
+    }.getOrDefault(emptyList())
+
+    fun startShortcut(c: Context, sc: android.content.pm.ShortcutInfo) {
+        runCatching { la.startShortcut(sc.`package`, sc.id, null, null, sc.userHandle) }
+            .onFailure { Toast.makeText(c, "Skratka nie je dostupná", Toast.LENGTH_SHORT).show() }
+    }
+
+    suspend fun shortcutIcon(c: Context, sc: android.content.pm.ShortcutInfo): ImageBitmap? = withContext(Dispatchers.IO) {
+        runCatching { la.getShortcutIconDrawable(sc, c.resources.displayMetrics.densityDpi)?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
     }
 
     fun cachedIcon(key: String?): ImageBitmap? = key?.let { icons.get(it) }
