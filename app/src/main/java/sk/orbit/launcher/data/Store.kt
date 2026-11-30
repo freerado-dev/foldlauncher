@@ -78,6 +78,8 @@ data class Settings(
     val recentCount: Int = 7,
     val searchMic: Boolean = true,
     // mriežka pri zmene veľkosti panelov
+    val clockApp: String = "",
+    val weatherApp: String = "",
     val badges: Boolean = true,
     val notifText: Boolean = true,
     val snapGrid: Boolean = true,
@@ -266,7 +268,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -311,6 +313,8 @@ object Store {
             ptChips = j.optBoolean("ptChips", d.ptChips),
             recentCount = j.optInt("recentCount", d.recentCount),
             searchMic = j.optBoolean("searchMic", d.searchMic),
+            clockApp = j.optString("clockApp", ""),
+            weatherApp = j.optString("weatherApp", ""),
             badges = j.optBoolean("badges", d.badges),
             notifText = j.optBoolean("notifText", d.notifText),
             snapGrid = j.optBoolean("snapGrid", d.snapGrid),

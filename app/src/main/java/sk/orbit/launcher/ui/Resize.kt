@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -132,8 +133,9 @@ fun ResizeBox(
                     liveH = ((liveH ?: measuredH()) + d.y / density).coerceIn(minH, maxH)
                 }
             }
-            if ((edges and Edge.RIGHT) != 0) Handle(Modifier.align(Alignment.CenterEnd).offset(x = 10.dp).then(dragW(1f)), true)
-            if ((edges and Edge.LEFT) != 0) Handle(Modifier.align(Alignment.CenterStart).offset(x = (-10).dp).then(dragW(-1f)), true)
+            // úchyty sú vnútri panelu a mimo systémového gesta „späť“ pri okraji displeja
+            if ((edges and Edge.RIGHT) != 0) Handle(Modifier.align(Alignment.CenterEnd).offset(x = (-30).dp).systemGestureExclusion().then(dragW(1f)), true)
+            if ((edges and Edge.LEFT) != 0) Handle(Modifier.align(Alignment.CenterStart).offset(x = 30.dp).systemGestureExclusion().then(dragW(-1f)), true)
             if ((edges and Edge.BOTTOM) != 0) Handle(Modifier.align(Alignment.BottomCenter).offset(y = 10.dp).then(dragH), false)
         }
     }
@@ -144,7 +146,7 @@ private fun Handle(modifier: Modifier, vertical: Boolean) {
     val acc = LocalAccent.current
     Box(
         modifier
-            .size(if (vertical) 22.dp else 64.dp, if (vertical) 64.dp else 22.dp)
+            .size(if (vertical) 34.dp else 72.dp, if (vertical) 72.dp else 30.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(acc.copy(alpha = 0.35f))
             .border(1.5.dp, acc, RoundedCornerShape(11.dp)),

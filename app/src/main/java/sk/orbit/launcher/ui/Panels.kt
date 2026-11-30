@@ -257,7 +257,7 @@ fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, 
             if (s.topChips) {
             Chip("Batéria ${d.battery.level} %", if (d.battery.charging) Icons.Filled.BatteryChargingFull else Icons.Filled.BatteryStd) { Sys.openBattery(ctx) }
             Chip(d.stats.net, Icons.Filled.Wifi, dot = if (d.stats.net == "Offline") H.Red else acc)
-            d.weather?.let { Chip("${it.temp} °C  ${skyText(it.code)}", dot = H.Orange) }
+            d.weather?.let { Chip("${it.temp} °C  ${skyText(it.code)}", dot = H.Orange) { Sys.openWeather(ctx) } }
             d.stats.alarm?.let { Chip("Budík ${fmt(it, HM)}", Icons.Filled.Alarm) { Sys.openAlarms(ctx) } }
             Chip("${d.orbs.size} orbov", dot = acc)
             Chip("${d.appCount} aplikácií", Icons.Filled.Apps)
@@ -268,7 +268,7 @@ fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, 
             Icon(Icons.Filled.Settings, "Nastavenia", tint = H.Dim, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(10.dp))
-        Column(horizontalAlignment = Alignment.End) {
+        Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { Sys.openClock(ctx) }.padding(horizontal = 4.dp), horizontalAlignment = Alignment.End) {
             Row(verticalAlignment = Alignment.Bottom) {
                 T(fmt(d.now, HM), 20.sp, H.Text, weight = FontWeight.Light)
                 if (s.seconds) T(fmt(d.now, DateTimeFormatter.ofPattern("ss")), 11.sp, H.Dim, Modifier.padding(start = 2.dp, bottom = 2.dp))
@@ -287,11 +287,11 @@ fun LeftPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, o
         SectionTitle("Dnes")
         Spacer(Modifier.height(4.dp))
         if (s.lpClock || (s.weather && s.lpWeather)) Row(verticalAlignment = Alignment.CenterVertically) {
-            if (s.lpClock) Column(Modifier.weight(1f)) {
+            if (s.lpClock) Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { Sys.openClock(ctx) }) {
                 T(fmt(d.now, HM), 50.sp, H.Text, weight = FontWeight.ExtraLight)
                 T(cap(fmt(d.now, DATE)), 11.sp, H.Dim)
             } else Spacer(Modifier.weight(1f))
-            if (s.weather && s.lpWeather) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (s.weather && s.lpWeather) Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 WeatherView(d.weather, time, 46.dp, showText = false)
                 T(d.weather?.let { "${it.temp} °C" } ?: "–", 12.sp, H.Text)
             }
@@ -455,14 +455,16 @@ fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier,
     val ctx = LocalContext.current
     Column(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, strength = s.panelAlpha).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { Sys.openClock(ctx) }) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     T(fmt(d.now, HM), 38.sp, H.Text, weight = FontWeight.ExtraLight)
                     if (s.seconds) T(fmt(d.now, DateTimeFormatter.ofPattern("ss")), 12.sp, H.Dim, Modifier.padding(start = 3.dp, bottom = 6.dp))
                 }
                 T(cap(fmt(d.now, DATE)), 11.sp, H.Dim)
             }
-            if (s.weather && s.ptWeather) WeatherView(d.weather, time, 40.dp)
+            if (s.weather && s.ptWeather) Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(4.dp)) {
+                WeatherView(d.weather, time, 40.dp)
+            }
             Spacer(Modifier.width(10.dp))
             if (s.ptBattery) BatteryRing(d.battery, 40.dp, 2.5.dp)
             Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {

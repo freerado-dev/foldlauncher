@@ -639,10 +639,15 @@ fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> U
     val s by Store.settings.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     fun up(f: (Settings) -> Settings) = Store.update(f)
+    var picking by remember { mutableStateOf<String?>(null) }
     HoloDialog(onDismiss, 460.dp) {
         DialogTitle(kind.title, "Nastavenia tohto panelu")
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             MenuRow(Icons.Filled.Edit, "Zmeniť veľkosť (voľne alebo podľa mriežky)", onClick = onEditLayout)
+            if (kind == PanelKind.LEFT || kind == PanelKind.PORTRAIT_TOP || kind == PanelKind.TOP_BAR) {
+                TapAppRow("Ťuknutie na hodiny otvorí", s.clockApp, "Budíky (Hodiny)") { picking = "clock" }
+                TapAppRow("Ťuknutie na počasie otvorí", s.weatherApp, "Počasie (automaticky)") { picking = "weather" }
+            }
             when (kind) {
                 PanelKind.LEFT -> {
                     Toggle("Hodiny a dátum", null, s.lpClock) { v -> up { it.copy(lpClock = v) } }
@@ -692,6 +697,39 @@ fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> U
             GlassButton("Všetky nastavenia", Icons.Filled.Settings, modifier = Modifier.weight(1f), onClick = onAllSettings)
             GlassButton("Hotovo", Icons.Filled.Check, primary = true, modifier = Modifier.weight(1f), onClick = onDismiss)
         }
+    }
+    val pk = picking
+    if (pk != null && !pk.endsWith(":app")) HoloDialog({ picking = null }, 420.dp) {
+        DialogTitle(if (pk == "clock") "Hodiny" else "Počasie", "Čo sa má otvoriť po ťuknutí")
+        MenuRow(Icons.Filled.Check, if (pk == "clock") "Predvolené – budíky (Hodiny)" else "Predvolené – aplikácia počasia") {
+            up { if (pk == "clock") it.copy(clockApp = "") else it.copy(weatherApp = "") }; picking = null
+        }
+        MenuRow(Icons.Filled.Apps, "Vybrať aplikáciu…") { picking = pk + ":app" }
+    }
+    if (pk != null && pk.endsWith(":app")) AppPicker(if (pk.startsWith("clock")) "Aplikácia pre hodiny" else "Aplikácia pre počasie", false, emptyList(), { picking = null }) { keys ->
+        val k = keys.firstOrNull() ?: ""
+        up { if (pk.startsWith("clock")) it.copy(clockApp = k) else it.copy(weatherApp = k) }
+        picking = null
+    }
+}
+
+@Composable
+private fun TapAppRow(title: String, key: String, default: String, onPick: () -> Unit) {
+    val apps by Apps.list.collectAsState()
+    val a = apps.firstOrNull { it.key == key }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            T(title, 14.sp, H.Text)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (a != null) {
+                    val ic = rememberIcon(a.key)
+                    Box(Modifier.size(18.dp)) { if (ic != null) Image(ic, null, Modifier.fillMaxSize()) }
+                    Spacer(Modifier.width(6.dp))
+                }
+                T(a?.label ?: default, 12.sp, H.Dim)
+            }
+        }
+        GlassButton("Zmeniť", onClick = onPick)
     }
 }
 

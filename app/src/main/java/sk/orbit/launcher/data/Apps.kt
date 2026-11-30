@@ -231,6 +231,35 @@ object Sys {
         runCatching { ctx.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    /** Ťuknutie na hodiny: zvolená aplikácia, inak budíky (aplikácia Hodiny). */
+    fun openClock(ctx: Context) {
+        val k = Store.settings.value.clockApp
+        if (k.isNotBlank() && Apps.find(k) != null) { Apps.launch(ctx, k); return }
+        openAlarms(ctx)
+    }
+
+    /** Ťuknutie na počasie: zvolená aplikácia, inak Samsung Počasie / iná aplikácia počasia, inak web. */
+    fun openWeather(ctx: Context) {
+        val k = Store.settings.value.weatherApp
+        if (k.isNotBlank() && Apps.find(k) != null) { Apps.launch(ctx, k); return }
+        val pm = ctx.packageManager
+        for (pkg in listOf("com.sec.android.daemonapp", "com.samsung.android.weather", "com.google.android.apps.weather")) {
+            val i = pm.getLaunchIntentForPackage(pkg)
+            if (i != null && runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
+        // skrytá aktivita Samsung Počasia (nemá ikonu v zozname aplikácií)
+        val found = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN), android.content.pm.PackageManager.MATCH_ALL)
+        }.getOrDefault(emptyList()).firstOrNull { ri ->
+            val ai = ri.activityInfo
+            ai != null && ai.exported && (ai.packageName.contains("daemonapp") || ai.packageName.contains("weather", true))
+        }
+        if (found != null && runCatching {
+                ctx.startActivity(Intent(Intent.ACTION_MAIN).setClassName(found.activityInfo.packageName, found.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess) return
+        webSearch(ctx, "počasie")
+    }
+
     fun openBattery(ctx: Context) {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
