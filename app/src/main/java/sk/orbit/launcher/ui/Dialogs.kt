@@ -609,8 +609,8 @@ fun SettingsScreen(
                 Section("Gestá")
                 Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
                 if (s.doubleTapLock) MenuRow(Icons.Filled.Settings,
-                    if (sk.orbit.launcher.data.Lock.enabled) "Služba zamknutia: zapnutá" else "Zapnúť službu zamknutia (Dostupnosť)") {
-                    sk.orbit.launcher.data.Lock.openAccessibility(ctx)
+                    if (sk.orbit.launcher.data.Lock.enabled(ctx)) "Zamykanie obrazovky: povolené" else "Povoliť zamykanie obrazovky") {
+                    sk.orbit.launcher.data.Lock.requestAdmin(ctx)
                 }
 
                 Section("Povolenia")

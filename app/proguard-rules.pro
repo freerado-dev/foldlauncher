@@ -1,4 +1,4 @@
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
 -keep class sk.orbit.launcher.data.BadgeService { *; }
--keep class sk.orbit.launcher.data.LockService { *; }
+-keep class sk.orbit.launcher.data.LockAdmin { *; }

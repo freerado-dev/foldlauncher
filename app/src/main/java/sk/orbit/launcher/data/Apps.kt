@@ -290,7 +290,6 @@ fun rememberIcon(key: String?): ImageBitmap? {
 object Sys {
     @SuppressLint("WrongConstant")
     fun expandNotifications(ctx: Context) {
-        if (Lock.notifications()) return
         runCatching {
             val sb = ctx.getSystemService("statusbar")
             Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb)
