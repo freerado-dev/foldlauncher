@@ -62,7 +62,7 @@ fun FoldTheme(s: Settings, content: @Composable () -> Unit) {
     }
     val holo = s.launcherTheme == sk.fold.launcher.data.LauncherTheme.HOLO
     val neu = s.neu
-    if (neu) Neu.base = Neu.baseFor(s)
+    if (neu) { Neu.base = Neu.baseFor(s); Neu.custom = s.neuBgColor != 0L || s.neuShade != 0f }
     val scheme = if (neu && s.neuDark) {
         darkColorScheme(
             primary = Neu.Accent, onPrimary = Color.White, primaryContainer = Color(0xFF1E3A66), onPrimaryContainer = Neu.Text,

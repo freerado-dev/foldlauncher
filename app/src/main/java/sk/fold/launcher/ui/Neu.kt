@@ -21,14 +21,24 @@ import sk.fold.launcher.data.Settings
 object Neu {
     /** Základná farba pozadia – nastavuje FoldTheme podľa témy alebo vlastnej voľby. */
     @Volatile var base = Color(0xFFE0E5EC)
+    /** false = predvolená farba „A“ – presne pôvodné farby a tiene tém Aesthetic White / Dark. */
+    @Volatile var custom = false
     val dark get() = base.luminance() < 0.4f
     val Bg get() = base
-    // svetlo a tieň sa odvodzujú zo základnej farby, takže boxy vyzerajú mäkko pri každom odtieni
-    val Light get() = if (dark) lerp(base, Color.White, 0.09f) else lerp(base, Color.White, 0.75f)
-    val Dark get() = if (dark) lerp(base, Color.Black, 0.5f) else lerp(base, Color(0xFF1C2A40), 0.42f)
-    val Text get() = if (dark) Color(0xFFE9EBEF) else Color(0xFF2B2F36)
-    val TextSoft get() = if (dark) Color(0xFFADB3BC) else Color(0xFF5C636D)
-    val Icon get() = if (dark) Color(0xFFBCC2CB) else Color(0xFF666B73)
+    // pri vlastnej farbe sa svetlo a tieň odvodzujú zo základnej farby, aby boxy vyzerali mäkko pri každom odtieni
+    val Light get() = when {
+        !custom -> if (dark) Color(0xFF383C44) else Color(0xFFFFFFFF)
+        dark -> lerp(base, Color.White, 0.09f)
+        else -> lerp(base, Color.White, 0.75f)
+    }
+    val Dark get() = when {
+        !custom -> if (dark) Color(0xFF16181C) else Color(0xFFA3B1C6)
+        dark -> lerp(base, Color.Black, 0.5f)
+        else -> lerp(base, Color(0xFF1C2A40), 0.42f)
+    }
+    val Text get() = if (dark) Color(0xFFE6E8EC) else Color(0xFF2E3238)
+    val TextSoft get() = if (dark) Color(0xFFA9AFB8) else Color(0xFF5F6670)
+    val Icon get() = if (dark) Color(0xFFB8BEC7) else Color(0xFF6B6F76)
     val Accent = Color(0xFF3F8CFF)
 
     val DEFAULT_WHITE = Color(0xFFE0E5EC)
@@ -64,6 +74,16 @@ fun Modifier.neuBox(radius: Dp = 22.dp, inset: Dp = 7.dp, pad: Dp = 0.dp, circle
                 color = Neu.Bg.toArgb()
             }
             val nc = c.nativeCanvas
+            if (!Neu.custom) {
+                // predvolené „A“: pôvodný vzhľad – svetlo vľavo hore, tieň vpravo dole
+                p.setShadowLayer(blur, d, d, Neu.Dark.copy(alpha = if (Neu.dark) 1f else 0.9f).toArgb())
+                nc.drawRoundRect(0f, 0f, w, h, r, r, p)
+                p.setShadowLayer(blur, -d, -d, Neu.Light.toArgb())
+                nc.drawRoundRect(0f, 0f, w, h, r, r, p)
+                p.clearShadowLayer()
+                nc.drawRoundRect(0f, 0f, w, h, r, r, p)
+                return@drawIntoCanvas
+            }
             // 1) jemný tieň dookola – aby bol box vystúpený zo všetkých strán aj na veľmi svetlom pozadí
             p.setShadowLayer(d * 1.6f, 0f, d * 0.3f, Neu.Dark.copy(alpha = if (Neu.dark) 0.7f else 0.45f).toArgb())
             nc.drawRoundRect(0f, 0f, w, h, r, r, p)
