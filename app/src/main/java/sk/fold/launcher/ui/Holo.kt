@@ -93,7 +93,9 @@ fun Modifier.glass(s: Settings, radius: Dp = 18.dp, fill: Boolean = true): Modif
 
 /** Panel na skle s vnútorným odsadením (hodiny, obľúbené…). */
 fun Modifier.holoPanel(s: Settings, pad: Dp = 8.dp, radius: Dp = 16.dp): Modifier = when {
-    s.neu -> this.neuBox(radius = (s.boxRadius + 1f).dp, inset = 7.dp, pad = pad + 2.dp)
+    // hodiny a obľúbené: väčšia medzera zľava, aby ikony a text neboli pri okraji boxu
+    s.neu -> this.neuBox(radius = (s.boxRadius + 1f).dp, inset = 7.dp, pad = 0.dp)
+        .padding(start = pad + 12.dp, end = pad + 4.dp, top = pad + 2.dp, bottom = pad + 2.dp)
     !s.holo -> this
     else -> this.glass(s, radius, fill = true).padding(pad)
 }
