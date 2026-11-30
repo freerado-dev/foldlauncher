@@ -370,6 +370,7 @@ fun SettingsScreen(ui: LauncherUi, screen: Screen, onClose: () -> Unit) {
                     if (s.neu) SliderRow("Krytie pozadia témy", s.neuBgAlpha, 0f..1f, 0, {
                         if (it >= 0.995f) "plné" else "${(it * 100).roundToInt()} % – tapeta presvitá"
                     }) { v -> edit { it.copy(neuBgAlpha = v) } }
+                    if (s.neu) NeuColorRow(s)
                     RingSettings(s)
                     SwitchRow("Animácia živých tapiet", "Vypnuté = tapeta je statická (bez lúčov a pohybu), šetrí batériu", s.wallAnimate) { v ->
                         edit { it.copy(wallAnimate = v) }
@@ -754,6 +755,56 @@ private fun PopupColorRow(s: Settings) {
         hex = false
     }
 }
+
+/** Aesthetic: vlastná farba pozadia celej témy a jej jas. */
+@Composable
+private fun NeuColorRow(s: Settings) {
+    var hex by remember { mutableStateOf(false) }
+    Text("Farba pozadia témy", Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
+    Text("Boxy, tiene, text aj panely sa prispôsobia automaticky", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
+    FlowRow(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+        // „A“ = predvolená farba témy
+        Box(
+            Modifier.padding(4.dp).size(38.dp).clip(CircleShape)
+                .background(if (s.launcherTheme == LauncherTheme.NEU_DARK) Neu.DEFAULT_DARK else Neu.DEFAULT_WHITE)
+                .border(if (s.neuBgColor == 0L) 3.dp else 1.dp,
+                    if (s.neuBgColor == 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                .clickable { edit { it.copy(neuBgColor = 0L) } },
+            contentAlignment = Alignment.Center,
+        ) { Text("A", fontWeight = FontWeight.Bold, color = if (s.launcherTheme == LauncherTheme.NEU_DARK) Color.White else Color.Black) }
+        NEU_COLORS.forEach { c ->
+            Box(
+                Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(Color(c))
+                    .border(if (c == s.neuBgColor) 3.dp else 1.dp,
+                        if (c == s.neuBgColor) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                    .clickable { edit { it.copy(neuBgColor = c) } },
+            )
+        }
+        Box(
+            Modifier.padding(4.dp).size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { hex = true },
+            contentAlignment = Alignment.Center,
+        ) { Text("#", fontWeight = FontWeight.Bold) }
+    }
+    SliderRow("Jas pozadia", s.neuShade, -1f..1f, 0, {
+        when {
+            kotlin.math.abs(it) < 0.02f -> "pôvodný"
+            it > 0 -> "bledšie ${(it * 100).roundToInt()} %"
+            else -> "tmavšie ${(-it * 100).roundToInt()} %"
+        }
+    }) { v -> edit { it.copy(neuShade = if (kotlin.math.abs(v) < 0.02f) 0f else v) } }
+    if (hex) TextDialog("Vlastná farba (HEX)", if (s.neuBgColor != 0L) "#%06X".format(s.neuBgColor and 0xFFFFFF) else "#", "Napr. #F3E2D0", onDismiss = { hex = false }) { v ->
+        val c = v.removePrefix("#").toLongOrNull(16)
+        if (c != null && v.removePrefix("#").length == 6) edit { it.copy(neuBgColor = 0xFF000000 or c) }
+        hex = false
+    }
+}
+
+private val NEU_COLORS: List<Long> = listOf(
+    0xFFF2F2F2, 0xFFEDE6DC, 0xFFF3DCC4, 0xFFF0B27A, 0xFFE58E4E, 0xFFF5D6D6, 0xFFE3D5F0,
+    0xFFD6E4F5, 0xFFD3EADF, 0xFF9AA7B8, 0xFF4A5260, 0xFF3A2E26, 0xFF1F2A3A, 0xFF16181C,
+)
 
 @Composable
 private fun GestureRow(title: String, value: GestureAction, onSelect: (GestureAction) -> Unit) {

@@ -141,6 +141,10 @@ data class Settings(
     val popupAlpha: Float = 0.95f,
     /** Krytie pozadia tém Aesthetic (1 = tapeta nie je vidieť). */
     val neuBgAlpha: Float = 1f,
+    /** Vlastná farba pozadia tém Aesthetic (0 = predvolená podľa témy). */
+    val neuBgColor: Long = 0L,
+    /** Jas pozadia tém Aesthetic: -1 tmavšie … 0 … +1 bledšie. */
+    val neuShade: Float = 0f,
     /** Mesto pre počasie ("" = poloha telefónu). */
     val weatherCity: String = "",
     val weatherF: Boolean = false,

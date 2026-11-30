@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import sk.fold.launcher.data.FontChoice
@@ -61,27 +62,27 @@ fun FoldTheme(s: Settings, content: @Composable () -> Unit) {
     }
     val holo = s.launcherTheme == sk.fold.launcher.data.LauncherTheme.HOLO
     val neu = s.neu
-    Neu.dark = s.neuDark
+    if (neu) Neu.base = Neu.baseFor(s)
     val scheme = if (neu && s.neuDark) {
         darkColorScheme(
-            primary = Neu.Accent, onPrimary = Color(0xFF14200A), primaryContainer = Color(0xFF3A5222), onPrimaryContainer = Neu.Text,
+            primary = Neu.Accent, onPrimary = Color.White, primaryContainer = Color(0xFF1E3A66), onPrimaryContainer = Neu.Text,
             secondary = Neu.Accent, tertiary = Neu.Accent,
             background = Neu.Bg, onBackground = Neu.Text,
             surface = Neu.Bg, onSurface = Neu.Text,
-            surfaceVariant = Color(0xFF353941), onSurfaceVariant = Neu.TextSoft,
-            surfaceContainer = Neu.Bg, surfaceContainerHigh = Color(0xFF32363D), surfaceContainerLow = Neu.Bg,
-            outline = Color(0xFF4A4F58),
+            surfaceVariant = lerp(Neu.Bg, Color.White, 0.06f), onSurfaceVariant = Neu.TextSoft,
+            surfaceContainer = Neu.Bg, surfaceContainerHigh = lerp(Neu.Bg, Color.White, 0.05f), surfaceContainerLow = Neu.Bg,
+            outline = lerp(Neu.Bg, Color.White, 0.2f),
         )
     } else if (neu) {
         // Neumorfizmus: bledosivé plochy, tmavý text, zelené zvýraznenie
         lightColorScheme(
-            primary = Neu.Accent, onPrimary = Color.White, primaryContainer = Color(0xFFD3E8BC), onPrimaryContainer = Neu.Text,
+            primary = Neu.Accent, onPrimary = Color.White, primaryContainer = Color(0xFFCFE0FF), onPrimaryContainer = Neu.Text,
             secondary = Neu.Accent, tertiary = Neu.Accent,
             background = Neu.Bg, onBackground = Neu.Text,
             surface = Neu.Bg, onSurface = Neu.Text,
-            surfaceVariant = Color(0xFFD5DBE3), onSurfaceVariant = Neu.TextSoft,
-            surfaceContainer = Neu.Bg, surfaceContainerHigh = Color(0xFFE6EAF0), surfaceContainerLow = Neu.Bg,
-            outline = Color(0xFFB8C2CF),
+            surfaceVariant = lerp(Neu.Bg, Color.Black, 0.05f), onSurfaceVariant = Neu.TextSoft,
+            surfaceContainer = Neu.Bg, surfaceContainerHigh = lerp(Neu.Bg, Color.White, 0.2f), surfaceContainerLow = Neu.Bg,
+            outline = lerp(Neu.Bg, Color.Black, 0.2f),
         )
     } else if (holo) {
         // Hologram: tmavomodré sklo s tyrkysovým zvýraznením
