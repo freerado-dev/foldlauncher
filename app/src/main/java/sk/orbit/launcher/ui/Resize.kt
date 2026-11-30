@@ -181,15 +181,24 @@ fun GridOverlay(s: Settings, modifier: Modifier) {
 @Composable
 fun EditToolbar(s: Settings, profile: String, lay: Layout, modifier: Modifier, onDone: () -> Unit) {
     val acc = LocalAccent.current
+    // lišta sa dá chytiť a presunúť kamkoľvek, aby neprekrývala upravovaný panel
+    var off by remember { mutableStateOf(Offset.Zero) }
     Column(
-        modifier.widthIn(max = 560.dp).fillMaxWidth()
+        modifier.offset { androidx.compose.ui.unit.IntOffset(off.x.roundToInt(), off.y.roundToInt()) }
+            .widthIn(max = 560.dp).fillMaxWidth()
             .background(Color(0xEB051113), RoundedCornerShape(22.dp)).glass(acc, 22.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(acc.copy(alpha = 0.5f)))
+        }
+        Row(
+            Modifier.pointerInput(Unit) { detectDragGestures { ch, d -> ch.consume(); off += d } },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 T("Úprava rozloženia", 15.sp, H.Text, weight = FontWeight.Medium)
-                T(Profiles.label(profile) + " · ťahaj úchyty na okrajoch", 11.sp, H.Dim)
+                T(Profiles.label(profile) + " · lištu môžeš chytiť a presunúť", 11.sp, H.Dim)
             }
             GlassButton("Hotovo", Icons.Filled.Check, primary = true, onClick = onDone)
         }

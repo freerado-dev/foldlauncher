@@ -99,111 +99,138 @@ fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Mo
 // ======================= JADRO – GALAXIA =======================
 
 /**
- * 3D galaxia – disk so špirálovými ramenami, hrúbkou a guľatým jadrom (výduť).
- * Body sú v priestore, otáčajú sa okolo osi disku a celý disk sa natáča spolu s guľou orbov.
+ * 3D hviezdokopa / hmlovina v strede – guľatý zhluk hviezd so špirálovou štruktúrou,
+ * hrubým jadrom, riedkym halo a farebnými oblakmi hmloviny. Z každého uhla pôsobí ako oblak.
  */
 class Galaxy(n: Int) {
-    private val r = FloatArray(n); private val a0 = FloatArray(n); private val w = FloatArray(n)
-    private val hh = FloatArray(n); private val layer = IntArray(n)
-    // 4 farby × 2 hĺbky (vzadu / vpredu)
+    private val px0 = FloatArray(n); private val py0 = FloatArray(n); private val pz0 = FloatArray(n)
+    private val spin = FloatArray(n)
+    private val layer = IntArray(n)
+    // 4 farby × 2 hĺbky
     internal val layers = Array(8) { PointLayer(n) }
     internal val counts = IntArray(8)
-    private val tilt = 1.05f
+    private val tilt = 0.9f
     private val ct = cos(tilt); private val st = sin(tilt)
-    // osi disku v priestore (pre hmlu a prstence)
-    val ax = FloatArray(3); val az = FloatArray(3)
+    // oblaky hmloviny
+    private val cloudN = 16
+    private val cx0 = FloatArray(cloudN); private val cy0 = FloatArray(cloudN); private val cz0 = FloatArray(cloudN)
+    private val cr = FloatArray(cloudN); private val ccol = IntArray(cloudN)
+    val cpx = FloatArray(cloudN); val cpy = FloatArray(cloudN); val cpz = FloatArray(cloudN)
+    val cloudCount get() = cloudN
+    fun cloudRadius(i: Int) = cr[i]
+    fun cloudColor(i: Int) = ccol[i]
 
     init {
         val rnd = Random(42)
-        fun gauss() = (rnd.nextFloat() + rnd.nextFloat() + rnd.nextFloat() - 1.5f) / 1.5f
+        fun gauss() = (rnd.nextFloat() + rnd.nextFloat() + rnd.nextFloat() + rnd.nextFloat() - 2f) / 2f
         for (i in 0 until n) {
-            val bulge = rnd.nextFloat() < 0.24f
-            val rr = if (bulge) rnd.nextFloat().pow(1.6f) * 0.28f else 0.1f + rnd.nextFloat().pow(0.85f) * 0.9f
-            val arm = rnd.nextInt(3)
-            val noise = gauss() * (if (bulge) 3.2f else 0.5f)
-            r[i] = rr
-            a0[i] = arm * TAU / 3f + rr * 5.4f + noise
-            w[i] = 0.07f / sqrt(rr + 0.08f)
-            // hrúbka: jadro je guľaté, ramená tenké a k okraju tenšie
-            hh[i] = if (bulge) gauss() * 0.16f * (1f - rr * 2f).coerceAtLeast(0.2f) else gauss() * 0.035f * (1.2f - rr)
+            val kind = rnd.nextFloat()
+            var x: Float; var y: Float; var z: Float
+            when {
+                kind < 0.38f -> { // guľaté jadro (výduť)
+                    val r = rnd.nextFloat().pow(1.7f) * 0.5f
+                    val th = rnd.nextFloat() * TAU
+                    val ph = kotlin.math.acos(2f * rnd.nextFloat() - 1f)
+                    x = r * sin(ph) * cos(th); y = r * cos(ph) * 0.85f; z = r * sin(ph) * sin(th)
+                }
+                kind < 0.86f -> { // hrubé špirálové ramená
+                    val r = 0.18f + rnd.nextFloat().pow(0.8f) * 0.82f
+                    val arm = rnd.nextInt(3)
+                    val a = arm * TAU / 3f + r * 5.2f + gauss() * 0.55f
+                    x = cos(a) * r; z = sin(a) * r
+                    y = gauss() * 0.22f * (1.15f - r * 0.6f)
+                }
+                else -> { // riedke halo okolo
+                    val r = 0.4f + rnd.nextFloat() * 0.65f
+                    val th = rnd.nextFloat() * TAU
+                    val ph = kotlin.math.acos(2f * rnd.nextFloat() - 1f)
+                    x = r * sin(ph) * cos(th); y = r * cos(ph) * 0.7f; z = r * sin(ph) * sin(th)
+                }
+            }
+            px0[i] = x; py0[i] = y; pz0[i] = z
+            spin[i] = 0.05f / sqrt(sqrt(x * x + z * z) + 0.12f)
             layer[i] = when {
-                rnd.nextFloat() < 0.07f -> 3
-                rnd.nextFloat() < 0.16f -> 2
+                rnd.nextFloat() < 0.08f -> 3
+                rnd.nextFloat() < 0.14f -> 2
                 rnd.nextFloat() < 0.45f -> 1
                 else -> 0
             }
         }
+        for (i in 0 until cloudN) {
+            val r = if (i < 4) rnd.nextFloat() * 0.2f else 0.25f + rnd.nextFloat() * 0.6f
+            val a = (i % 3) * TAU / 3f + r * 5.2f + gauss() * 0.4f
+            cx0[i] = cos(a) * r; cz0[i] = sin(a) * r; cy0[i] = gauss() * 0.18f
+            cr[i] = if (i < 4) 0.45f + rnd.nextFloat() * 0.2f else 0.22f + rnd.nextFloat() * 0.22f
+            ccol[i] = if (i < 4) 0 else rnd.nextInt(3)
+        }
     }
 
-    /** Spočíta premietnutie všetkých bodov. m = matica gule (3×3), R = polomer galaxie v px. */
+    private fun tf(x: Float, y: Float, z: Float, t: Float, w: Float, m: FloatArray, out: FloatArray) {
+        // otočenie okolo osi útvaru, pevný náklon, otočenie s guľou
+        val a = t * w
+        val ca = cos(a); val sa = sin(a)
+        val lx = x * ca - z * sa; val lz = x * sa + z * ca
+        val y1 = y * ct - lz * st
+        val z1 = y * st + lz * ct
+        out[0] = m[0] * lx + m[1] * y1 + m[2] * z1
+        out[1] = m[3] * lx + m[4] * y1 + m[5] * z1
+        out[2] = m[6] * lx + m[7] * y1 + m[8] * z1
+    }
+
+    /** Premietnutie všetkých bodov a oblakov pre aktuálny snímok. */
     fun prepare(t: Float, c: Offset, R: Float, m: FloatArray) {
         counts.fill(0)
-        for (i in r.indices) {
-            val a = a0[i] + t * w[i]
-            // lokálne: disk v rovine XZ, normála Y
-            val lx = cos(a) * r[i]; val ly = hh[i]; val lz = sin(a) * r[i]
-            // pevný náklon disku
-            val y1 = ly * ct - lz * st
-            val z1 = ly * st + lz * ct
-            // otočenie s guľou
-            val x = m[0] * lx + m[1] * y1 + m[2] * z1
-            val y = m[3] * lx + m[4] * y1 + m[5] * z1
-            val z = m[6] * lx + m[7] * y1 + m[8] * z1
-            val persp = 1f + z * 0.12f
-            val bin = layer[i] * 2 + if (z >= 0f) 1 else 0
+        val o = FloatArray(3)
+        for (i in px0.indices) {
+            tf(px0[i], py0[i], pz0[i], t, spin[i], m, o)
+            val persp = 1f + o[2] * 0.15f
+            val bin = layer[i] * 2 + if (o[2] >= 0f) 1 else 0
             val k = counts[bin]++
-            layers[bin].buf[k * 2] = c.x + x * R * persp
-            layers[bin].buf[k * 2 + 1] = c.y + y * R * persp
+            layers[bin].buf[k * 2] = c.x + o[0] * R * persp
+            layers[bin].buf[k * 2 + 1] = c.y + o[1] * R * persp
         }
-        // osi disku po otočení (pre hmlu a prstence)
-        ax[0] = m[0]; ax[1] = m[3]; ax[2] = m[6]
-        // lokálna os Z disku po náklone = (0, -st, ct)
-        az[0] = -m[1] * st + m[2] * ct; az[1] = -m[4] * st + m[5] * ct; az[2] = -m[7] * st + m[8] * ct
+        for (i in 0 until cloudN) {
+            tf(cx0[i], cy0[i], cz0[i], t, 0.05f, m, o)
+            val persp = 1f + o[2] * 0.15f
+            cpx[i] = c.x + o[0] * R * persp; cpy[i] = c.y + o[1] * R * persp; cpz[i] = o[2]
+        }
     }
 }
 
-/** Nakreslí zadnú (front=false) alebo prednú polovicu 3D galaxie. */
+/** Nakreslí zadnú (front=false) alebo prednú časť 3D hviezdokopy. */
 fun DrawScope.drawGalaxy3D(g: Galaxy, front: Boolean, t: Float, c: Offset, R: Float, accent: Color) {
     val dp = density
     if (!front) {
-        // hmla a prstence v rovine disku (afinne premietnutý kruh = elipsa)
-        val tm = androidx.compose.ui.graphics.Matrix()
-        val ux = g.ax[0]; val uy = g.ax[1]; val vx = g.az[0]; val vy = g.az[1]
-        tm.values[androidx.compose.ui.graphics.Matrix.ScaleX] = ux
-        tm.values[androidx.compose.ui.graphics.Matrix.SkewX] = vx
-        tm.values[androidx.compose.ui.graphics.Matrix.SkewY] = uy
-        tm.values[androidx.compose.ui.graphics.Matrix.ScaleY] = vy
-        tm.values[androidx.compose.ui.graphics.Matrix.TranslateX] = c.x - ux * c.x - vx * c.y
-        tm.values[androidx.compose.ui.graphics.Matrix.TranslateY] = c.y - uy * c.x - vy * c.y
-        withTransform({ transform(tm) }) {
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.26f), accent.copy(alpha = 0.08f), Color.Transparent), c, R * 1.05f), R * 1.05f, c)
-            for (k in 0..2) {
-                val rr = R * (0.55f + k * 0.25f)
-                drawCircle(accent.copy(alpha = 0.10f + 0.04f * k), rr, c, style = Stroke(0.9f * dp))
-            }
-            rotate(t * 6f, c) {
-                val rr = R * 1.12f
-                for (i in 0 until 12) drawArc(accent.copy(alpha = 0.3f), i * 30f, 14f, false, Offset(c.x - rr, c.y - rr), Size(rr * 2, rr * 2), style = Stroke(1.2f * dp))
-            }
-        }
+        // guľatý opar celého zhluku – z každého uhla rovnaký
+        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.08f), Color.Transparent), c, R * 1.1f), R * 1.1f, c)
+    }
+    // farebné oblaky hmloviny (v priestore)
+    val palette = arrayOf(accent, H.Purple, lerp(accent, Color.White, 0.3f))
+    for (i in 0 until g.cloudCount) {
+        if ((g.cpz[i] >= 0f) != front) continue
+        val f = (g.cpz[i] + 1f) / 2f
+        val rr = g.cloudRadius(i) * R * (0.85f + 0.3f * f)
+        val p = Offset(g.cpx[i], g.cpy[i])
+        val col = palette[g.cloudColor(i)]
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.10f + 0.06f * f), col.copy(alpha = 0.03f), Color.Transparent), p, rr), rr, p)
     }
     drawIntoCanvas { cv ->
         val cols = arrayOf(accent, Color.White, lerp(accent, Color.White, 0.4f), H.Orange)
-        val alphas = floatArrayOf(0.75f, 0.7f, 0.35f, 0.8f)
-        val sizes = floatArrayOf(1.4f, 1.1f, 3.6f, 1.8f)
+        val alphas = floatArrayOf(0.75f, 0.75f, 0.35f, 0.85f)
+        val sizes = floatArrayOf(1.5f, 1.2f, 3.8f, 1.9f)
         for (l in 0 until 4) {
             val bin = l * 2 + if (front) 1 else 0
             val p = g.layers[bin].paint
-            p.color = cols[l].copy(alpha = alphas[l] * (if (front) 1f else 0.55f)).toArgb()
-            p.strokeWidth = sizes[l] * dp * (if (front) 1.15f else 0.85f)
+            p.color = cols[l].copy(alpha = alphas[l] * (if (front) 1f else 0.5f)).toArgb()
+            p.strokeWidth = sizes[l] * dp * (if (front) 1.2f else 0.8f)
             cv.nativeCanvas.drawPoints(g.layers[bin].buf, 0, g.counts[bin] * 2, p)
         }
     }
     if (front) {
         val pulse = 0.9f + 0.1f * sin(t * 1.7f)
-        val rc = R * 0.22f * pulse
-        drawCircle(Brush.radialGradient(listOf(Color.White, lerp(accent, Color.White, 0.5f), accent.copy(alpha = 0.35f), Color.Transparent), c, rc), rc, c)
-        drawCircle(Color.White, R * 0.03f, c)
+        val rc = R * 0.32f * pulse
+        drawCircle(Brush.radialGradient(listOf(Color.White, lerp(accent, Color.White, 0.5f), accent.copy(alpha = 0.3f), Color.Transparent), c, rc), rc, c)
+        drawCircle(Color.White, R * 0.035f, c)
     }
 }
 

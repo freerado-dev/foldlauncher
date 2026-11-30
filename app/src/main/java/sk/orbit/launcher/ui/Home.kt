@@ -157,7 +157,7 @@ fun OrbitRoot() {
         }
     }
     LaunchedEffect(s.city, s.weather) { Weather.refresh(ctx, force = true) }
-    val galaxy = remember(s.particles) { Galaxy((1100 * s.particles).toInt().coerceAtLeast(200)) }
+    val galaxy = remember(s.particles) { Galaxy((1800 * s.particles).toInt().coerceAtLeast(300)) }
 
     // ---------- stav ----------
     var ov by remember { mutableStateOf<Ov>(Ov.None) }
@@ -369,7 +369,7 @@ fun OrbitRoot() {
                     )
                 }
 
-                if (editMode) EditToolbar(s, profile, lay, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.systemBars).padding(top = 52.dp, start = 12.dp, end = 12.dp)) { editMode = false }
+                if (editMode) EditToolbar(s, profile, lay, Modifier.align(Alignment.Center).padding(horizontal = 12.dp)) { editMode = false }
 
                 // ----- dialógy -----
                 Overlays(ov, { ov = it }, orbs, profile, { editMode = true; folderId = null }, askCalendar, askLocation, makeDefault, onOpenFolder = { folderId = it }, onLaunch = { launch(it) },

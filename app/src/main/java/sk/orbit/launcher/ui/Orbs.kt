@@ -28,6 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -332,7 +335,7 @@ fun OrbitArea(
         val R = baseR * spread
         val galaxyOn = s.core == CoreStyle.GALAXY || s.core == CoreStyle.GALAXY_RING
         val ringOn = s.core != CoreStyle.GALAXY
-        val galR = R * 0.72f
+        val galR = R * 0.62f
         val coreR = if (galaxyOn) baseR * 0.3f else baseR * 0.46f
         geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = if (ringOn) coreR else baseR * 0.25f
         sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)
@@ -454,6 +457,7 @@ fun FolderWindow(
     val apps by Apps.list.collectAsState()
     val keys = o.apps.filter { k -> apps.any { it.key == k } }
     val notifs by Badges.state.collectAsState()
+    val st by sk.orbit.launcher.data.Store.settings.collectAsState()
     Column(
         modifier
             .background(Color(0xC0030A0C), RoundedCornerShape(26.dp))
@@ -478,38 +482,12 @@ fun FolderWindow(
             }
             return@Column
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val cols = (maxWidth / 104.dp).toInt().coerceAtLeast(3)
-            val cellW = maxWidth / cols
-            val cellH = 118.dp
-            val rows = (keys.size + cols - 1) / cols
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().height(cellH * rows + 24.dp)) {
-                    keys.forEachIndexed { i, k ->
-                        key(k) {
-                            val row = i / cols
-                            val c = i % cols
-                            val h = abs(k.hashCode())
-                            val bubble = when (h % 5) { 3 -> H.Purple; 4 -> H.Orange; else -> acc }
-                            val jx = ((h / 7) % 21 - 10)
-                            val jy = ((h / 13) % 17 - 8)
-                            Box(
-                                Modifier
-                                    .offset(cellW * c + (if (row % 2 == 1) cellW * 0.12f else 0.dp) + jx.dp - (if (c == cols - 1 && row % 2 == 1) cellW * 0.2f else 0.dp), cellH * row + 12.dp + jy.dp)
-                                    .width(cellW)
-                                    .graphicsLayer {
-                                        val t = time.floatValue * speed
-                                        translationX = sin(t * 0.5f + i * 1.7f) * 5f * density
-                                        translationY = cos(t * 0.43f + i * 2.3f) * 6f * density
-                                    },
-                                contentAlignment = Alignment.TopCenter,
-                            ) {
-                                Bubble(k, apps.firstOrNull { it.key == k }?.label ?: "", bubble, holo, time, i, speed, notifs[k.substringBefore('/')],
-                                    onClick = { onLaunch(k) }, onLong = { onLong(k) })
-                            }
-                        }
-                    }
-                }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+            itemsIndexed(keys, key = { _, k -> k }) { i, k ->
+                val h = abs(k.hashCode())
+                val bubble = when (h % 5) { 3 -> H.Purple; 4 -> H.Orange; else -> acc }
+                FolderRow(k, apps.firstOrNull { it.key == k }?.let { sk.orbit.launcher.data.labelOf(it, st) } ?: "", bubble, holo, time, i, speed,
+                    notifs[k.substringBefore('/')], onClick = { onLaunch(k) }, onLong = { onLong(k) })
             }
         }
     }
@@ -521,34 +499,34 @@ fun itemsText(n: Int) = when (n) {
     else -> "$n položiek"
 }
 
+/** Riadok aplikácie v okne priečinka – svietiaca bublina s ikonou, celý názov a text notifikácie. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(k: String, label: String, col: Color, holo: Boolean, time: FloatState, i: Int, speed: Float, n: sk.orbit.launcher.data.NotifInfo?, onClick: () -> Unit, onLong: () -> Unit) {
+private fun FolderRow(k: String, label: String, col: Color, holo: Boolean, time: FloatState, i: Int, speed: Float, n: sk.orbit.launcher.data.NotifInfo?, onClick: () -> Unit, onLong: () -> Unit) {
     val st by sk.orbit.launcher.data.Store.settings.collectAsState()
     val ic = rememberIcon(k)
-    Column(
-        Modifier
-            .width(96.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLong)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = onClick, onLongClick = onLong)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
                 val pulse = 0.85f + 0.15f * sin(time.floatValue * speed * 1.3f + i)
-                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f * pulse), col.copy(alpha = 0.12f), Color.Transparent), center, r), r, center)
-                drawCircle(col.copy(alpha = 0.45f), r * 0.72f, center, style = Stroke(1f * density))
+                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.5f * pulse), col.copy(alpha = 0.1f), Color.Transparent), center, r), r, center)
+                drawCircle(col.copy(alpha = 0.45f), r * 0.74f, center, style = Stroke(1f * density))
             }
-            if (ic != null) Image(ic, null, Modifier.size(42.dp).clip(CircleShape), colorFilter = if (holo) holoFilter(col) else null)
-            if (st.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
+            if (ic != null) Image(ic, null, Modifier.size(40.dp).clip(CircleShape), colorFilter = if (holo) holoFilter(col) else null)
+            if (st.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
         }
-        Text2(label)
-        if (st.notifText && n != null && n.line.isNotBlank()) androidx.compose.material3.Text(
-            n.line, color = H.Dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            androidx.compose.material3.Text(label, color = H.Text, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+            if (st.notifText && n != null && n.line.isNotBlank()) androidx.compose.material3.Text(
+                n.line, color = H.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
