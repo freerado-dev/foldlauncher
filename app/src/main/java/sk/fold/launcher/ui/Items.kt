@@ -464,7 +464,8 @@ private fun ClockView(ui: LauncherUi, s: Settings, wDp: Dp, hDp: Dp) {
         // Malé: čas v ľavom hornom rohu, počasie hneď vedľa, pod tým dátum a udalosť.
         ClockStyle.MINIMAL, ClockStyle.TINY -> Box(
             Modifier.fillMaxSize().holoPanel(s, 4.dp).padding(horizontal = 6.dp, vertical = if (s.clockStyle == ClockStyle.TINY) 0.dp else 2.dp),
-            contentAlignment = Alignment.TopStart,
+            // „Extra malé“ je zvisle vycentrované, „Malé“ ostáva hore
+            contentAlignment = if (s.clockStyle == ClockStyle.TINY) Alignment.CenterStart else Alignment.TopStart,
         ) {
             Column {
                 // „Extra malé“: čas o pätinu menší, celý obsah zarovnaný hore a riadky tesnejšie pod sebou
