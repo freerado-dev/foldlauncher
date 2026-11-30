@@ -57,6 +57,17 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -283,22 +294,11 @@ fun OrbitRoot() {
                 ) {
                     val stage: @Composable (Modifier) -> Unit = { m ->
                         CenterStage(
-                            m, orbs, folder, s, time, galaxy, lay.spread,
+                            m, orbs, folder, s, time, galaxy, editMode, profile, lay,
                             onOrb = { o -> if (o.folder) folderId = o.id else launch(o.app) },
                             onOrbLong = { o -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) },
                             onCore = { Sys.voice(ctx) },
                             onEmptyLong = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.HomeMenu },
-                            onCloseFolder = { folderId = null },
-                            onLaunch = { launch(it) },
-                            onFolderAppLong = { k -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.AppMenu(k, folderId) },
-                            onFolderAdd = {
-                                val f = Store.orbs.value.firstOrNull { it.id == folderId }
-                                if (f != null) ov = Ov.Pick("Aplikácie v priečinku", true, f.apps) { keys ->
-                                    Store.orbs.value.firstOrNull { it.id == f.id }?.let { Store.saveOrb(it.copy(apps = keys)) }
-                                    ov = Ov.None
-                                }
-                            },
-                            onFolderEdit = { folder?.let { ov = Ov.Edit(it, false) } },
                         )
                     }
                     if (editMode) GridOverlay(s, Modifier.fillMaxSize())
@@ -364,6 +364,21 @@ fun OrbitRoot() {
                     }
                     // widgety iných aplikácií – pre každý displej a orientáciu zvlášť
                     AppWidgetsLayer(profile, editMode, s) { item -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.WidgetMenu(item) }
+                    // okno priečinka nad všetkým (aj nad widgetmi)
+                    FolderLayer(
+                        folder, s, time, Modifier.fillMaxSize().padding(10.dp),
+                        onCloseFolder = { folderId = null },
+                        onLaunch = { launch(it) },
+                        onFolderAppLong = { k -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.AppMenu(k, folderId) },
+                        onFolderAdd = {
+                            val f = Store.orbs.value.firstOrNull { it.id == folderId }
+                            if (f != null) ov = Ov.Pick("Aplikácie v priečinku", true, f.apps) { keys ->
+                                Store.orbs.value.firstOrNull { it.id == f.id }?.let { Store.saveOrb(it.copy(apps = keys)) }
+                                ov = Ov.None
+                            }
+                        },
+                        onFolderEdit = { folder?.let { ov = Ov.Edit(it, false) } },
+                    )
                 }
 
                 // ----- zoznam aplikácií -----
@@ -387,36 +402,79 @@ fun OrbitRoot() {
     }
 }
 
-/** Stred plochy – orby a nad nimi okno otvoreného priečinka. */
+/** Stred plochy – guľa orbov (posúvateľná v režime úprav). */
 @Composable
 private fun CenterStage(
-    modifier: Modifier, orbs: List<Orb>, folder: Orb?, s: Settings, time: FloatState, galaxy: Galaxy, spread: Float,
+    modifier: Modifier, orbs: List<Orb>, folder: Orb?, s: Settings, time: FloatState, galaxy: Galaxy,
+    edit: Boolean, profile: String, lay: sk.orbit.launcher.data.Layout,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
-    onCloseFolder: () -> Unit, onLaunch: (String) -> Unit, onFolderAppLong: (String) -> Unit, onFolderAdd: () -> Unit, onFolderEdit: () -> Unit,
 ) {
     val blur = animateFloatAsState(if (folder != null) 1f else 0f, tween(320), label = "blur")
-    var last by remember { mutableStateOf(folder) }
-    if (folder != null) last = folder
+    val acc = LocalAccent.current
+    var liveX by remember { mutableStateOf<Float?>(null) }
+    var liveY by remember { mutableStateOf<Float?>(null) }
+    val ox = liveX ?: lay.orbX
+    val oy = liveY ?: lay.orbY
+    val cur by rememberUpdatedState(lay)
     Box(modifier) {
         OrbitArea(
-            orbs, s, time, galaxy, spread,
+            orbs, s, time, galaxy, lay.spread,
             Modifier.fillMaxSize().graphicsLayer {
                 val b = blur.value
                 alpha = 1f - 0.55f * b
                 renderEffect = if (b > 0.01f && Build.VERSION.SDK_INT >= 31) BlurEffect(18f * b * density, 18f * b * density, TileMode.Decal) else null
             },
-            onOrb, onOrbLong, onCore, onEmptyLong,
+            onOrb, onOrbLong, onCore, onEmptyLong, ox, oy,
         )
         if (orbs.isEmpty()) EmptyHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
-        AnimatedVisibility(
-            folder != null, Modifier.fillMaxSize(),
-            enter = fadeIn(tween(220)) + scaleIn(tween(320), initialScale = 0.82f),
-            exit = fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.9f),
-        ) {
-            last?.let { f ->
-                FolderWindow(f, time, s.speed, s.holoIcons, Modifier.fillMaxSize().padding(4.dp),
-                    onClose = onCloseFolder, onLaunch = onLaunch, onLong = onFolderAppLong, onAdd = onFolderAdd, onEdit = onFolderEdit)
+        if (edit) {
+            // úchyt na presun celej gule – zvlášť pre každý displej a orientáciu
+            Row(
+                Modifier.align(Alignment.Center).offset(ox.dp, oy.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0xDD020809))
+                    .border(1.5.dp, acc, RoundedCornerShape(14.dp))
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragEnd = {
+                                fun snap(v: Float) = if (s.snapGrid) Math.round(v / s.gridStep) * s.gridStep else v
+                                val nx = snap(liveX ?: cur.orbX); val ny = snap(liveY ?: cur.orbY)
+                                liveX = null; liveY = null
+                                Store.editLayout(profile) { it.copy(orbX = nx, orbY = ny) }
+                            },
+                            onDragCancel = { liveX = null; liveY = null },
+                        ) { ch, d ->
+                            ch.consume()
+                            liveX = (liveX ?: cur.orbX) + d.x / density
+                            liveY = (liveY ?: cur.orbY) + d.y / density
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.OpenWith, null, tint = acc, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                T("Presunúť guľu", 13.sp, H.Text, weight = FontWeight.Medium)
             }
+        }
+    }
+}
+
+/** Okno otvoreného priečinka – vždy nad panelmi, lištami aj widgetmi. */
+@Composable
+private fun FolderLayer(
+    folder: Orb?, s: Settings, time: FloatState, modifier: Modifier,
+    onCloseFolder: () -> Unit, onLaunch: (String) -> Unit, onFolderAppLong: (String) -> Unit, onFolderAdd: () -> Unit, onFolderEdit: () -> Unit,
+) {
+    var last by remember { mutableStateOf(folder) }
+    if (folder != null) last = folder
+    AnimatedVisibility(
+        folder != null, modifier,
+        enter = fadeIn(tween(220)) + scaleIn(tween(320), initialScale = 0.82f),
+        exit = fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.9f),
+    ) {
+        last?.let { f ->
+            FolderWindow(f, time, s.speed, s.holoIcons, Modifier.fillMaxSize(),
+                onClose = onCloseFolder, onLaunch = onLaunch, onLong = onFolderAppLong, onAdd = onFolderAdd, onEdit = onFolderEdit)
         }
     }
 }

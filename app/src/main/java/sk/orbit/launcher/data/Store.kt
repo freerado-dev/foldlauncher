@@ -115,6 +115,8 @@ data class Layout(
     val topW: Float = 0f, val topH: Float = 0f,
     val barsW: Float = 0f,
     val topX: Float = 0f, val barsX: Float = 0f,
+    // posun stredu gule orbov
+    val orbX: Float = 0f, val orbY: Float = 0f,
 )
 
 /** Kľúče profilov rozloženia. */
@@ -150,7 +152,7 @@ object Store {
             layouts.value = o.keys().asSequence().associateWith { k ->
                 val j = o.getJSONObject(k)
                 fun f(n: String, d: Float) = j.optDouble(n, d.toDouble()).toFloat()
-                Layout(f("spread", 1.3f), f("leftW", 0f), f("leftH", 0f), f("rightW", 0f), f("rightH", 0f), f("topW", 0f), f("topH", 0f), f("barsW", 0f), f("topX", 0f), f("barsX", 0f))
+                Layout(f("spread", 1.3f), f("leftW", 0f), f("leftH", 0f), f("rightW", 0f), f("rightH", 0f), f("topW", 0f), f("topH", 0f), f("barsW", 0f), f("topX", 0f), f("barsX", 0f), f("orbX", 0f), f("orbY", 0f))
             }
         }
         runCatching {
@@ -197,7 +199,8 @@ object Store {
             o.put(k, JSONObject().put("spread", l.spread.toDouble()).put("leftW", l.leftW.toDouble()).put("leftH", l.leftH.toDouble())
                 .put("rightW", l.rightW.toDouble()).put("rightH", l.rightH.toDouble()).put("topW", l.topW.toDouble())
                 .put("topH", l.topH.toDouble()).put("barsW", l.barsW.toDouble())
-                .put("topX", l.topX.toDouble()).put("barsX", l.barsX.toDouble()))
+                .put("topX", l.topX.toDouble()).put("barsX", l.barsX.toDouble())
+                .put("orbX", l.orbX.toDouble()).put("orbY", l.orbY.toDouble()))
         }
         prefs.edit().putString("layouts", o.toString()).apply()
     }

@@ -215,6 +215,7 @@ class Sphere {
 fun OrbitArea(
     orbs: List<Orb>, s: Settings, time: FloatState, galaxy: Galaxy, spread: Float, modifier: Modifier,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
+    offX: Float = 0f, offY: Float = 0f,
 ) {
     val acc = LocalAccent.current
     val apps by Apps.list.collectAsState()
@@ -332,7 +333,7 @@ fun OrbitArea(
         val t = traw * s.speed
         val dp = density
         val n = orbs.size
-        val c = center
+        val c = center + Offset(offX * dp, offY * dp)
         val labelH = 30f * dp
         val radius = ((minOf(size.width, size.height) / 2f) - 8f * dp).coerceAtLeast(60f * dp)
         val d = (radius * 2.3f / sqrt(n.coerceAtLeast(1).toFloat())).coerceIn(44f * dp, 128f * dp) * s.orbScale
