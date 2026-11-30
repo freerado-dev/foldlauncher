@@ -372,7 +372,9 @@ fun OrbitRoot() {
                     // okno priečinka nad všetkým (aj nad widgetmi)
                     FolderLayer(
                         folder, s, time,
-                        if (inner) Modifier.align(Alignment.Center).width(panelWin).height(panelHin) else Modifier.fillMaxSize().padding(10.dp),
+                        // okno priečinka: na oboch displejoch 2/3 výšky, na vnútornom aj užšie
+                        if (inner) Modifier.align(Alignment.Center).width(panelWin).height(panelHin)
+                        else Modifier.align(Alignment.Center).fillMaxWidth().height(fullH * (2f / 3f)).padding(horizontal = 10.dp),
                         onCloseFolder = { folderId = null },
                         onLaunch = { launch(it) },
                         onFolderAppLong = { k -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.AppMenu(k, folderId) },
