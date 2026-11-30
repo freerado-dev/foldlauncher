@@ -259,6 +259,9 @@ data class DeviceStats(
     val storageFreeGb: Float = 0f, val storageTotalGb: Float = 1f,
     val ramFreeGb: Float = 0f, val ramTotalGb: Float = 1f,
     val net: String = "", val alarm: Long? = null,
+    /** Aplikácia, ktorá najbližší budík nastavila (nemusí to byť aplikácia Hodiny). */
+    val alarmApp: String? = null,
+    val alarmIntent: android.app.PendingIntent? = null,
 )
 
 object Device {
@@ -276,13 +279,19 @@ object Device {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
             else -> "Online"
         }
-        val alarm = runCatching { ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime }.getOrNull()
+        val info = runCatching { ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock }.getOrNull()
+        val alarm = info?.triggerTime
+        val pi = info?.showIntent
+        val pkg = runCatching { pi?.creatorPackage }.getOrNull()
+        val alarmApp = pkg?.let { p ->
+            runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull()
+        }
         return DeviceStats(
             storageFreeGb = (fs?.availableBytes ?: 0L) / gb,
             storageTotalGb = ((fs?.totalBytes ?: 1L) / gb).coerceAtLeast(0.01f),
             ramFreeGb = mi.availMem / gb,
             ramTotalGb = (mi.totalMem / gb).coerceAtLeast(0.01f),
-            net = net, alarm = alarm,
+            net = net, alarm = alarm, alarmApp = alarmApp, alarmIntent = pi,
         )
     }
 }

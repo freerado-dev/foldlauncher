@@ -349,6 +349,20 @@ object Sys {
         webSearch(ctx, "počasie")
     }
 
+    /** Otvorí budík – aplikáciu, ktorá ho nastavila (ak je známa), inak zoznam budíkov. */
+    fun openAlarm(ctx: Context, pi: android.app.PendingIntent?) {
+        if (pi != null) {
+            val ok = runCatching {
+                val opts = if (android.os.Build.VERSION.SDK_INT >= 34)
+                    android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+                pi.send(ctx, 0, null, null, null, null, opts)
+            }.isSuccess
+            if (ok) return
+        }
+        openAlarms(ctx)
+    }
+
     fun openBattery(ctx: Context) {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }

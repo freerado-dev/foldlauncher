@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -209,7 +210,7 @@ fun AlarmBlock(d: PanelData) {
     val a = d.stats.alarm ?: return
     val inMin = (a - d.now) / 60000
     val sub = if (inMin < 60) "o $inMin min" else "o ${inMin / 60} h ${inMin % 60} min"
-    InfoCard(Icons.Filled.Alarm, fmt(a, HM), "Budík", sub, inMin < 60) { Sys.openAlarms(ctx) }
+    InfoCard(Icons.Filled.Alarm, fmt(a, HM), "Budík" + (d.stats.alarmApp?.let { " · $it" } ?: ""), sub, inMin < 60) { Sys.openAlarm(ctx, d.stats.alarmIntent) }
 }
 
 /** Časová os naposledy spustených aplikácií (ako „Rutiny“ vo videu). */
@@ -258,7 +259,7 @@ fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, 
             Chip("Batéria ${d.battery.level} %", if (d.battery.charging) Icons.Filled.BatteryChargingFull else Icons.Filled.BatteryStd) { Sys.openBattery(ctx) }
             Chip(d.stats.net, Icons.Filled.Wifi, dot = if (d.stats.net == "Offline") H.Red else acc)
             d.weather?.let { Chip("${it.temp} °C  ${skyText(it.code)}", dot = H.Orange) { Sys.openWeather(ctx) } }
-            d.stats.alarm?.let { Chip("Budík ${fmt(it, HM)}", Icons.Filled.Alarm) { Sys.openAlarms(ctx) } }
+            d.stats.alarm?.let { Chip("Budík ${fmt(it, HM)}" + (d.stats.alarmApp?.let { a -> " · $a" } ?: ""), Icons.Filled.Alarm) { Sys.openAlarm(ctx, d.stats.alarmIntent) } }
             Chip("${d.orbs.size} orbov", dot = acc)
             Chip("${d.appCount} aplikácií", Icons.Filled.Apps)
             }
@@ -453,32 +454,78 @@ private fun Hint(key: String, text: String) {
 fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onSettings: () -> Unit, onAskCalendar: () -> Unit, onHold: () -> Unit) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    Column(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, strength = s.panelAlpha).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { Sys.openClock(ctx) }) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    T(fmt(d.now, HM), 38.sp, H.Text, weight = FontWeight.ExtraLight)
-                    if (s.seconds) T(fmt(d.now, DateTimeFormatter.ofPattern("ss")), 12.sp, H.Dim, Modifier.padding(start = 3.dp, bottom = 6.dp))
+    BoxWithConstraints(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, strength = s.panelAlpha)) {
+        // rozloženie sa prispôsobí šírke widgetu – aj úzky widget ukáže hodiny, počasie a prvú udalosť
+        val w = maxWidth
+        val compact = w < 400.dp
+        val tiny = w < 300.dp
+        val hp = if (compact) 12.dp else 16.dp
+        Column(Modifier.padding(horizontal = hp, vertical = if (compact) 10.dp else 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { Sys.openClock(ctx) }) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        T(fmt(d.now, HM), if (tiny) 30.sp else if (compact) 34.sp else 38.sp, H.Text, weight = FontWeight.ExtraLight)
+                        if (s.seconds && !tiny) T(fmt(d.now, DateTimeFormatter.ofPattern("ss")), 11.sp, H.Dim, Modifier.padding(start = 2.dp, bottom = 5.dp))
+                    }
+                    T(cap(fmt(d.now, if (compact) DateTimeFormatter.ofPattern("EEE d. MMMM", SK) else DATE)), 11.sp, H.Dim)
                 }
-                T(cap(fmt(d.now, DATE)), 11.sp, H.Dim)
+                if (s.weather && s.ptWeather) {
+                    if (compact) Column(
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        WeatherView(d.weather, time, if (tiny) 30.dp else 34.dp, showText = false)
+                        T(d.weather?.let { "${it.temp}°" } ?: "–°", 13.sp, H.Text)
+                    } else Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(4.dp)) {
+                        WeatherView(d.weather, time, 40.dp)
+                    }
+                }
+                if (!compact) {
+                    Spacer(Modifier.width(10.dp))
+                    if (s.ptBattery) BatteryRing(d.battery, 40.dp, 2.5.dp)
+                    Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Settings, "Nastavenia", tint = H.Dim, modifier = Modifier.size(17.dp))
+                    }
+                } else if (s.ptBattery && !tiny) {
+                    Spacer(Modifier.width(6.dp))
+                    BatteryRing(d.battery, 34.dp, 2.dp)
+                }
             }
-            if (s.weather && s.ptWeather) Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(4.dp)) {
-                WeatherView(d.weather, time, 40.dp)
-            }
-            Spacer(Modifier.width(10.dp))
-            if (s.ptBattery) BatteryRing(d.battery, 40.dp, 2.5.dp)
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Settings, "Nastavenia", tint = H.Dim, modifier = Modifier.size(17.dp))
+            val e = d.events.firstOrNull()
+            val alarm = d.stats.alarm
+            val alarmText = alarm?.let { "Budík ${fmt(it, HM)}" + (d.stats.alarmApp?.let { a -> " · $a" } ?: "") }
+            if (s.ptChips && (e != null || alarm != null || !Agenda.hasPermission(ctx))) Spacer(Modifier.height(6.dp))
+            if (s.ptChips) {
+                if (compact) {
+                    // úzky widget: jedna udalosť cez celú šírku (text sa skráti), budík len ak nie je udalosť
+                    when {
+                        !Agenda.hasPermission(ctx) -> Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
+                        e != null -> WideChip("${eventLead(e)}  ${e.title}", Icons.Filled.Event) { Agenda.open(ctx, e) }
+                        alarmText != null -> WideChip(alarmText, Icons.Filled.Alarm) { Sys.openAlarm(ctx, d.stats.alarmIntent) }
+                    }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    if (!Agenda.hasPermission(ctx)) Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
+                    if (e != null) Chip("${eventLead(e)}  ${e.title}", Icons.Filled.Event, dot = null) { Agenda.open(ctx, e) }
+                    if (alarmText != null) Chip(alarmText, Icons.Filled.Alarm) { Sys.openAlarm(ctx, d.stats.alarmIntent) }
+                }
             }
         }
-        val e = d.events.firstOrNull()
-        val alarm = d.stats.alarm
-        if (s.ptChips && (e != null || alarm != null || !Agenda.hasPermission(ctx))) Spacer(Modifier.height(6.dp))
-        if (s.ptChips) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            if (!Agenda.hasPermission(ctx)) Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
-            if (e != null) Chip("${eventLead(e)}  ${e.title}", Icons.Filled.Event, dot = null) { Agenda.open(ctx, e) }
-            if (alarm != null) Chip("Budík ${fmt(alarm, HM)}", Icons.Filled.Alarm) { Sys.openAlarms(ctx) }
-        }
+    }
+}
+
+/** Čip cez celú šírku – dlhý text sa skráti trojbodkou. */
+@Composable
+private fun WideChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val acc = LocalAccent.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x33103236))
+            .border(1.dp, acc.copy(alpha = 0.18f), RoundedCornerShape(50)).clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = acc.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(5.dp))
+        T(text, 11.sp, H.Dim, Modifier.weight(1f))
     }
 }
 

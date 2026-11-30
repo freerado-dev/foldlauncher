@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -180,11 +181,14 @@ fun Pill(text: String, selected: Boolean, color: Color? = null, onClick: () -> U
 // ======================= MENU =======================
 
 @Composable
-fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Unit, onDrawer: () -> Unit, onSettings: () -> Unit) {
+fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Unit, onDrawer: () -> Unit, onSettings: () -> Unit,
+             onAddWidget: () -> Unit, onEditLayout: () -> Unit) {
     HoloDialog(onDismiss, 380.dp) {
-        DialogTitle("Plocha", "Pridaj si vlastné orby")
+        DialogTitle("Plocha", "Pridaj si vlastné orby a widgety")
         MenuRow(Icons.Filled.Workspaces, "Pridať orb s aplikáciou", onClick = onAddApp)
         MenuRow(Icons.Filled.CreateNewFolder, "Pridať orb – priečinok", onClick = onAddFolder)
+        MenuRow(Icons.Filled.Widgets, "Pridať widget", onClick = onAddWidget)
+        MenuRow(Icons.Filled.Edit, "Upraviť rozloženie a widgety", onClick = onEditLayout)
         MenuRow(Icons.Filled.Apps, "Zoznam aplikácií", onClick = onDrawer)
         MenuRow(Icons.Filled.Settings, "Nastavenia launchera", onClick = onSettings)
     }
