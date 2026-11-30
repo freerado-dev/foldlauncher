@@ -8,13 +8,15 @@ Každý push na vetvu `orbit` zostaví APK:
 https://github.com/freerado-dev/foldlauncher/releases/download/orbit/OrbitLauncher.apk
 
 ## Ovládanie
+- **Ťahanie prstom po strede** – otáča 3D guľu orbov (aj s orbmi vzadu), po pustení sa točí ďalej so zotrvačnosťou.
 - **Ťuknutie na orb** – spustí aplikáciu, alebo otvorí okno priečinka so svietiacimi bublinami.
 - **Podržanie orbu** – upraviť (názov, farba, animácia), posunúť, odstrániť.
-- **Podržanie prázdneho miesta** – pridať orb s aplikáciou alebo priečinok, nastavenia.
-- **Potiahnutie nahor** – zoznam všetkých aplikácií vybehne zdola za prstom; **nadol** – notifikácie.
-- **Ťuknutie na jadro** – zoznam aplikácií.
+- **Podržanie prázdneho miesta** – pridať orb s aplikáciou alebo priečinok, zoznam aplikácií, nastavenia.
+- **Ťuknutie na jadro** – hlasový asistent.
+- **Ťuknutie do lišty vyhľadávania** – zoznam všetkých aplikácií (iba takto, plocha nemá gesto na zoznam).
 
 ## Rozloženie
-- **Na šírku** (rozložený Fold): horná lišta, ľavý panel „Dnes“, orby v strede, pravý panel (poznámka, prehľad, log), spodná lišta s vyhľadávaním.
-- **Na výšku**: úzky widget hore, orby v strede, úzky widget dole.
+- **Na šírku** (rozložený Fold): horná lišta, ľavý panel „Dnes“, guľa orbov v strede, pravý panel (poznámka, prehľad, log).
+- **Na výšku**: úzky widget hore, guľa orbov v strede.
+- Dole lišta posledných aplikácií a lišta vyhľadávania – každá sa dá vypnúť zvlášť.
 - Každý panel a widget sa dá v nastaveniach vypnúť.

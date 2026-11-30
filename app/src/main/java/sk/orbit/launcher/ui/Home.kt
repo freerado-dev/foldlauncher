@@ -233,8 +233,6 @@ fun OrbitRoot() {
 
     val data = PanelData(now, battery, stats, weather, events, history, orbs, apps.size)
 
-    val blocked by rememberUpdatedState(ov != Ov.None || folder != null)
-
     BackHandler(true) { }
     BackHandler(drawerShown) { closeDrawer() }
     BackHandler(folder != null) { folderId = null }
@@ -258,23 +256,6 @@ fun OrbitRoot() {
                             scaleX = k; scaleY = k
                             renderEffect = if (p > 0.01f && Build.VERSION.SDK_INT >= 31) BlurEffect(28f * p * density, 28f * p * density, TileMode.Decal) else null
                         }
-                        .pointerInput(Unit) {
-                            val tracker = VelocityTracker()
-                            var mode = 0
-                            var total = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { mode = 0; total = 0f; tracker.resetTracking() },
-                                onDragEnd = { if (mode == 1) settle(tracker.calculateVelocity().y) },
-                                onDragCancel = { if (mode == 1) settle(0f) },
-                            ) { change, dy ->
-                                tracker.addPosition(change.uptimeMillis, change.position)
-                                if (blocked) return@detectVerticalDragGestures
-                                total += dy
-                                if (mode == 0) mode = if (dy < 0) 1 else 2
-                                if (mode == 1) { change.consume(); dragDrawer(dy) }
-                                else if (mode == 2 && total > 70.dp.toPx()) { Sys.expandNotifications(ctx); mode = 3 }
-                            }
-                        }
                         .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
                 ) {
                     val stage: @Composable (Modifier) -> Unit = { m ->
@@ -282,7 +263,7 @@ fun OrbitRoot() {
                             m, orbs, folder, s, time, galaxy,
                             onOrb = { o -> if (o.folder) folderId = o.id else launch(o.app) },
                             onOrbLong = { o -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) },
-                            onCore = { openDrawer(false) },
+                            onCore = { Sys.voice(ctx) },
                             onEmptyLong = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.HomeMenu },
                             onCloseFolder = { folderId = null },
                             onLaunch = { launch(it) },
@@ -308,7 +289,11 @@ fun OrbitRoot() {
                                 }
                                 Column(Modifier.weight(1f).fillMaxHeight()) {
                                     stage(Modifier.weight(1f).fillMaxWidth())
-                                    if (s.bottomBar) {
+                                    if (s.recentBar) {
+                                        Spacer(Modifier.height(8.dp))
+                                        RecentBar(data, Modifier.fillMaxWidth())
+                                    }
+                                    if (s.searchBar) {
                                         Spacer(Modifier.height(8.dp))
                                         SearchPill(time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) })
                                     }
@@ -326,9 +311,13 @@ fun OrbitRoot() {
                                 Spacer(Modifier.height(6.dp))
                             }
                             stage(Modifier.weight(1f).fillMaxWidth())
-                            if (s.bottomWidget) {
+                            if (s.recentBar) {
                                 Spacer(Modifier.height(6.dp))
-                                PortraitBottom(data, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) })
+                                RecentBar(data, Modifier.fillMaxWidth())
+                            }
+                            if (s.searchBar) {
+                                Spacer(Modifier.height(6.dp))
+                                SearchPill(time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.voice(ctx) })
                             }
                         }
                     }

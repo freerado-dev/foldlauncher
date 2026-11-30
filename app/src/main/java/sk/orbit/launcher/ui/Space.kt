@@ -263,9 +263,7 @@ fun DrawScope.drawCore(style: CoreStyle, g: Galaxy, t: Float, c: Offset, R: Floa
 // ======================= ORB – PLÁŠŤ =======================
 
 /** Sklenená guľa orbu s animáciou podľa štýlu. */
-fun DrawScope.drawOrbShell(col: Color, style: Int, t: Float, folder: Boolean, press: Float) {
-    val r = size.minDimension / 2f
-    val c = center
+fun DrawScope.drawOrbShell(c: Offset, r: Float, col: Color, style: Int, t: Float, folder: Boolean, press: Float) {
     val dp = density
     drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.28f), Color.Transparent), c, r * 1.25f), r * 1.25f, c)
     drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.16f + 0.15f * press), Color(0x8806161A), col.copy(alpha = 0.10f)), c, r), r, c)

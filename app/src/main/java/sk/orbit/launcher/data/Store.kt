@@ -39,10 +39,11 @@ data class Settings(
     val leftPanel: Boolean = true,
     val rightPanel: Boolean = true,
     val topBar: Boolean = true,
-    val bottomBar: Boolean = true,
     // na výšku
     val topWidget: Boolean = true,
-    val bottomWidget: Boolean = true,
+    // obe orientácie
+    val searchBar: Boolean = true,
+    val recentBar: Boolean = true,
     val rotateOrbs: Boolean = true,
     val orbLines: Boolean = true,
     val speed: Float = 1f,
@@ -160,8 +161,8 @@ object Store {
     private fun settingsJson(s: Settings) = JSONObject()
         .put("accent", s.accent).put("core", s.core.name)
         .put("leftPanel", s.leftPanel).put("rightPanel", s.rightPanel)
-        .put("topBar", s.topBar).put("bottomBar", s.bottomBar)
-        .put("topWidget", s.topWidget).put("bottomWidget", s.bottomWidget)
+        .put("topBar", s.topBar).put("topWidget", s.topWidget)
+        .put("searchBar", s.searchBar).put("recentBar", s.recentBar)
         .put("rotateOrbs", s.rotateOrbs).put("orbLines", s.orbLines)
         .put("speed", s.speed.toDouble()).put("particles", s.particles.toDouble()).put("orbScale", s.orbScale.toDouble())
         .put("holoIcons", s.holoIcons).put("seconds", s.seconds)
@@ -175,9 +176,9 @@ object Store {
             leftPanel = j.optBoolean("leftPanel", d.leftPanel),
             rightPanel = j.optBoolean("rightPanel", d.rightPanel),
             topBar = j.optBoolean("topBar", d.topBar),
-            bottomBar = j.optBoolean("bottomBar", d.bottomBar),
             topWidget = j.optBoolean("topWidget", d.topWidget),
-            bottomWidget = j.optBoolean("bottomWidget", d.bottomWidget),
+            searchBar = j.optBoolean("searchBar", j.optBoolean("bottomBar", d.searchBar)),
+            recentBar = j.optBoolean("recentBar", j.optBoolean("bottomWidget", d.recentBar)),
             rotateOrbs = j.optBoolean("rotateOrbs", d.rotateOrbs),
             orbLines = j.optBoolean("orbLines", d.orbLines),
             speed = j.optDouble("speed", d.speed.toDouble()).toFloat(),

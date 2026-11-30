@@ -405,7 +405,7 @@ fun SearchPill(time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoi
         Icon(Icons.Filled.Search, null, tint = H.Dim, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         T("Hľadaj aplikáciu…", 14.sp, H.Dim, Modifier.weight(1f))
-        Hint("↑", "zoznam")
+        Hint("⌕", "všetky aplikácie")
         Spacer(Modifier.width(6.dp))
     }
 }
@@ -455,28 +455,23 @@ fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier,
     }
 }
 
-/** Úzky widget dole: naposledy použité aplikácie a vyhľadávanie. */
+/** Lišta s naposledy použitými aplikáciami. */
 @Composable
-fun PortraitBottom(d: PanelData, time: FloatState, modifier: Modifier, onSearch: () -> Unit, onVoice: () -> Unit) {
+fun RecentBar(d: PanelData, modifier: Modifier) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
-    val recent = d.history.map { it.key }.distinct().filter { Apps.find(it) != null }.take(6)
-    Column(modifier) {
-        if (recent.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().glass(acc, 22.dp).padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                recent.forEach { k ->
-                    val ic = rememberIcon(k)
-                    Box(Modifier.size(42.dp).clip(CircleShape).clickable { Apps.launch(ctx, k) }, contentAlignment = Alignment.Center) {
-                        if (ic != null) Image(ic, null, Modifier.size(34.dp))
-                    }
-                }
+    val recent = d.history.map { it.key }.distinct().filter { Apps.find(it) != null }.take(7)
+    Row(
+        modifier.height(54.dp).glass(acc, 22.dp).padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (recent.isEmpty()) T("Tu sa zobrazia naposledy použité aplikácie", 12.sp, H.Faint)
+        recent.forEach { k ->
+            val ic = rememberIcon(k)
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable { Apps.launch(ctx, k) }, contentAlignment = Alignment.Center) {
+                if (ic != null) Image(ic, null, Modifier.size(36.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
-        SearchPill(time, Modifier.fillMaxWidth(), onSearch, onVoice)
     }
 }
 

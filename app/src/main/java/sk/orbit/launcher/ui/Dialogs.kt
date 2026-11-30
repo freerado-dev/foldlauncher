@@ -434,7 +434,7 @@ fun SettingsScreen(
                     CoreStyle.entries.forEach { c -> Pill(c.label, s.core == c) { Store.update { it.copy(core = c) } } }
                 }
                 Spacer(Modifier.height(8.dp))
-                Toggle("Otáčanie orbov okolo jadra", "Orby pomaly krúžia po dráhe", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
+                Toggle("Samovoľné otáčanie gule", "Guľa orbov sa pomaly otáča aj bez dotyku", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
                 Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcim impulzom", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
                 Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                 SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
@@ -445,11 +445,13 @@ fun SettingsScreen(
                 Toggle("Horná lišta", "Logo, stavové čipy, hodiny", s.topBar) { v -> Store.update { it.copy(topBar = v) } }
                 Toggle("Ľavý panel „Dnes“", "Hodiny, počasie, batéria, udalosti, naposledy", s.leftPanel) { v -> Store.update { it.copy(leftPanel = v) } }
                 Toggle("Pravý panel", "Poznámka, prehľad, log", s.rightPanel) { v -> Store.update { it.copy(rightPanel = v) } }
-                Toggle("Spodná lišta s vyhľadávaním", null, s.bottomBar) { v -> Store.update { it.copy(bottomBar = v) } }
 
                 Section("Na výšku")
                 Toggle("Horný widget", "Hodiny, počasie, batéria, najbližšia udalosť", s.topWidget) { v -> Store.update { it.copy(topWidget = v) } }
-                Toggle("Spodný widget", "Naposledy použité a vyhľadávanie", s.bottomWidget) { v -> Store.update { it.copy(bottomWidget = v) } }
+
+                Section("Spodné lišty (obe orientácie)")
+                Toggle("Lišta vyhľadávania aplikácií", "Ťuknutím do nej sa otvorí zoznam všetkých aplikácií", s.searchBar) { v -> Store.update { it.copy(searchBar = v) } }
+                Toggle("Lišta posledných aplikácií", null, s.recentBar) { v -> Store.update { it.copy(recentBar = v) } }
 
                 Section("Hodiny a počasie")
                 Toggle("Zobraziť sekundy", null, s.seconds) { v -> Store.update { it.copy(seconds = v) } }
@@ -478,7 +480,7 @@ fun SettingsScreen(
                 MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
                 MenuRow(Icons.Filled.Workspaces, "Obnoviť predvolené orby", danger = true) { confirmReset = true }
                 Spacer(Modifier.height(10.dp))
-                T("Orbit Launcher · podrž prázdne miesto = pridať orb · podrž orb = menu · potiahni hore = aplikácie · potiahni dole = notifikácie",
+                T("Orbit Launcher · ťahaj prstom = otáčanie gule orbov · podrž prázdne miesto = pridať orb · podrž orb = menu · ťukni na jadro = hlasový asistent · ťukni do vyhľadávania = všetky aplikácie",
                     11.sp, H.Faint, Modifier.padding(6.dp), lines = 4)
             }
         }

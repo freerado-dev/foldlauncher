@@ -6,6 +6,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +37,9 @@ import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -48,6 +53,14 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +75,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
@@ -69,181 +83,311 @@ import kotlin.math.sqrt
 
 private const val TAU = (2 * PI).toFloat()
 
-/** Geometria rozloženia orbov okolo jadra (v pixeloch). */
-class OrbitGeom(w: Float, h: Float, val n: Int, scale: Float, dens: Float) {
-    val label = 36f * dens
-    private val pad = 6f * dens
-    val d: Float
-    val rx: Float
-    val ry: Float
-    val center: Offset
-    val coreR: Float
-    val rings = if (n > 12) 2 else 1
-    private val outerN = if (rings == 2) ceil(n * 0.58f).toInt() else n
-    private val innerN = n - outerN
+/**
+ * Guľa orbov – rozmiestnenie bodov na guli (Fibonacciho špirála),
+ * otáčanie prstom so zotrvačnosťou a premietanie do 2D.
+ */
+class Sphere {
+    /** Rotačná matica 3×3 (po riadkoch). */
+    val m = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+    var wx = 0f   // uhlová rýchlosť okolo osi X (rad/s)
+    var wy = 0f   // okolo osi Y
+    var touching = false
+    private var lastT = -1f
+    private var steps = 0
 
-    init {
-        val d0 = (min(w, h) * 0.2f * scale).coerceIn(50f * dens, 140f * dens)
-        fun rxOf(d: Float) = (w / 2 - d * 0.85f - pad).coerceAtLeast(d)
-        fun ryOf(d: Float) = ((h - label) / 2 - d / 2 - pad).coerceAtLeast(d)
-        var dd = d0
-        if (n > 0) {
-            val a = rxOf(d0); val b = ryOf(d0)
-            val p = TAU * sqrt((a * a + b * b) / 2f)
-            dd = min(dd, p / outerN * 0.8f)
-            if (innerN > 0) dd = min(dd, p * 0.6f / innerN * 0.8f)
+    // body na guli (pôvodné) a ich premietnutie z posledného snímku
+    var n = 0; private set
+    private var bx = FloatArray(0); private var by = FloatArray(0); private var bz = FloatArray(0)
+    var px = FloatArray(0); var py = FloatArray(0); var pz = FloatArray(0); var pr = FloatArray(0)
+    var order = IntArray(0)
+
+    init { rotate(-0.35f, 0.25f) }
+
+    fun setCount(c: Int) {
+        if (c == n) return
+        n = c
+        bx = FloatArray(c); by = FloatArray(c); bz = FloatArray(c)
+        px = FloatArray(c); py = FloatArray(c); pz = FloatArray(c); pr = FloatArray(c)
+        order = IntArray(c) { it }
+        val golden = (PI * (3.0 - sqrt(5.0))).toFloat()
+        for (i in 0 until c) {
+            val y = if (c == 1) 0f else 1f - 2f * (i + 0.5f) / c
+            val r = sqrt((1f - y * y).coerceAtLeast(0f))
+            val th = i * golden
+            bx[i] = cos(th) * r; by[i] = y; bz[i] = sin(th) * r
         }
-        d = dd.coerceAtLeast(34f * dens)
-        rx = rxOf(d)
-        ry = ryOf(d)
-        center = Offset(w / 2, label / 2 + h / 2)
-        val inner = if (rings == 2) 0.6f else 1f
-        coreR = (min(rx, ry) * inner - d * 0.65f).coerceAtLeast(30f * dens)
     }
 
-    fun pos(i: Int, t: Float): Offset {
-        val outer = i < outerN
-        val m = if (outer) outerN else innerN
-        val j = if (outer) i else i - outerN
-        val a = -PI.toFloat() / 2 + TAU * j / m.coerceAtLeast(1) + (if (outer) 0f else PI.toFloat() / m.coerceAtLeast(1)) +
-            t * 0.010f * (if (outer) 1f else -1.4f)
-        val k = if (outer) 1f else 0.6f
-        return Offset(center.x + cos(a) * rx * k, center.y + sin(a) * ry * k)
+    /** Otočenie o uhol okolo osi X (ax) a Y (ay) v súradniciach obrazovky. */
+    fun rotate(ax: Float, ay: Float) {
+        val cx = cos(ax); val sx = sin(ax); val cy = cos(ay); val sy = sin(ay)
+        // R = Rx(ax) * Ry(ay)
+        val r = floatArrayOf(
+            cy, 0f, sy,
+            sx * sy, cx, -sx * cy,
+            -cx * sy, sx, cx * cy,
+        )
+        val o = m.copyOf()
+        for (i in 0..2) for (j in 0..2) m[i * 3 + j] = r[i * 3] * o[j] + r[i * 3 + 1] * o[3 + j] + r[i * 3 + 2] * o[6 + j]
+        if (++steps % 60 == 0) orthonormalize()
+    }
+
+    private fun orthonormalize() {
+        fun nrm(a: Int) { val l = sqrt(m[a] * m[a] + m[a + 1] * m[a + 1] + m[a + 2] * m[a + 2]); if (l > 0f) for (k in 0..2) m[a + k] /= l }
+        nrm(0)
+        val d = m[0] * m[3] + m[1] * m[4] + m[2] * m[5]
+        for (k in 0..2) m[3 + k] -= d * m[k]
+        nrm(3)
+        m[6] = m[1] * m[5] - m[2] * m[4]; m[7] = m[2] * m[3] - m[0] * m[5]; m[8] = m[0] * m[4] - m[1] * m[3]
+    }
+
+    /** Krok fyziky: zotrvačnosť sa pomaly vracia k samovoľnému otáčaniu. */
+    fun step(t: Float, auto: Float) {
+        if (lastT < 0f || t < lastT) { lastT = t; return }
+        val dt = (t - lastT).coerceAtMost(0.05f)
+        lastT = t
+        if (touching) return
+        val k = exp(-dt * 1.6f)
+        wx = wx * k
+        wy = auto + (wy - auto) * k
+        rotate(wx * dt, wy * dt)
+    }
+
+    fun fling(vx: Float, vy: Float, radius: Float) {
+        wy = (vx / radius).coerceIn(-9f, 9f)
+        wx = (-vy / radius).coerceIn(-9f, 9f)
+    }
+
+    /** Premietne body; scale ∈ hĺbka (zadné menšie). */
+    fun project(c: Offset, radius: Float, d: Float) {
+        for (i in 0 until n) {
+            val x = m[0] * bx[i] + m[1] * by[i] + m[2] * bz[i]
+            val y = m[3] * bx[i] + m[4] * by[i] + m[5] * bz[i]
+            val z = m[6] * bx[i] + m[7] * by[i] + m[8] * bz[i]
+            val f = (z + 1f) / 2f
+            val persp = 0.86f + 0.14f * f
+            px[i] = c.x + x * radius * persp
+            py[i] = c.y + y * radius * persp
+            pz[i] = z
+            pr[i] = d / 2f * (0.5f + 0.6f * f)
+        }
+        // zoradenie podľa hĺbky (zadné prvé) – vkladanie, n je malé
+        for (i in 0 until n) order[i] = i
+        for (i in 1 until n) {
+            val v = order[i]; var j = i - 1
+            while (j >= 0 && pz[order[j]] > pz[v]) { order[j + 1] = order[j]; j-- }
+            order[j + 1] = v
+        }
+    }
+
+    /** Orb pod prstom – najprv tie vpredu. */
+    fun hit(p: Offset): Int {
+        for (k in n - 1 downTo 0) {
+            val i = order[k]
+            if (hypot(p.x - px[i], p.y - py[i]) <= pr[i] * 1.15f) return i
+        }
+        return -1
+    }
+
+    /** Bod na kružnici gule (pre drôtený model). */
+    fun tx(x: Float, y: Float, z: Float, out: FloatArray) {
+        out[0] = m[0] * x + m[1] * y + m[2] * z
+        out[1] = m[3] * x + m[4] * y + m[5] * z
+        out[2] = m[6] * x + m[7] * y + m[8] * z
     }
 }
 
-/** Stredná časť plochy – jadro, dráhy a orby. */
+/** Stredná časť plochy – jadro a guľa orbov, ktorou sa dá otáčať prstom. */
 @Composable
 fun OrbitArea(
     orbs: List<Orb>, s: Settings, time: FloatState, galaxy: Galaxy, modifier: Modifier,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
 ) {
     val acc = LocalAccent.current
-    val dens = LocalDensity.current
-    BoxWithConstraints(modifier) {
-        val wPx = constraints.maxWidth.toFloat()
-        val hPx = constraints.maxHeight.toFloat()
-        val geom = remember(wPx, hPx, orbs.size, s.orbScale) { OrbitGeom(wPx, hPx, orbs.size, s.orbScale, dens.density) }
-        val core by rememberUpdatedState(onCore)
-        val empty by rememberUpdatedState(onEmptyLong)
-        Canvas(
-            Modifier.fillMaxSize().pointerInput(geom) {
-                detectTapGestures(
-                    onTap = { p -> if (hypot(p.x - geom.center.x, p.y - geom.center.y) < geom.coreR * 1.1f) core() },
-                    onLongPress = { empty() },
-                )
-            }
-        ) {
-            if (size.width < 2f || size.height < 2f) return@Canvas
-            val t = time.floatValue * s.speed
-            val tr = if (s.rotateOrbs) t else 0f
-            val dp = density
-            // obežná dráha orbov
-            drawOval(
-                acc.copy(alpha = 0.12f), Offset(geom.center.x - geom.rx, geom.center.y - geom.ry), Size(geom.rx * 2, geom.ry * 2),
-                style = Stroke(1f * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * dp, 9f * dp), t * 8f * dp)),
-            )
-            if (geom.rings == 2) drawOval(
-                acc.copy(alpha = 0.09f), Offset(geom.center.x - geom.rx * 0.6f, geom.center.y - geom.ry * 0.6f), Size(geom.rx * 1.2f, geom.ry * 1.2f),
-                style = Stroke(1f * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * dp, 9f * dp), -t * 8f * dp)),
-            )
-            // spojnice k orbom s putujúcim impulzom
-            if (s.orbLines) for (i in 0 until geom.n) {
-                val p = geom.pos(i, tr)
-                val dir = Offset(p.x - geom.center.x, p.y - geom.center.y)
-                val len = hypot(dir.x, dir.y).coerceAtLeast(1f)
-                val from = geom.center + dir * (geom.coreR * 0.9f / len)
-                val to = p - dir * (geom.d * 0.55f / len)
-                drawLine(Brush.linearGradient(listOf(acc.copy(alpha = 0.02f), acc.copy(alpha = 0.16f)), from, to), from, to, 0.8f * dp)
-                val f = (t * 0.22f + i * 0.137f) % 1f
-                val q = from + (to - from) * f
-                drawCircle(acc.copy(alpha = 0.7f * (1f - f)), 1.8f * dp, q)
-            }
-            drawCore(s.core, galaxy, t, geom.center, geom.coreR, acc)
-        }
-        orbs.forEachIndexed { i, o ->
-            key(o.id) { OrbItem(o, i, geom, time, s, acc, onOrb, onOrbLong) }
+    val apps by Apps.list.collectAsState()
+    val sphere = remember { Sphere() }
+    sphere.setCount(orbs.size)
+    val pressed = remember { mutableIntStateOf(-1) }
+    val press = animateFloatAsState(if (pressed.intValue >= 0) 1f else 0f, label = "press")
+
+    // ikony všetkých orbov (aj miniatúry v priečinkoch)
+    val icons = remember { mutableStateMapOf<String, ImageBitmap>() }
+    LaunchedEffect(orbs, apps) {
+        val keys = orbs.flatMap { if (it.folder) it.apps.take(6) else listOfNotNull(it.app) }.distinct()
+        for (k in keys) if (!icons.containsKey(k)) Apps.icon(k)?.let { icons[k] = it }
+    }
+    // popisky
+    val tm = rememberTextMeasurer()
+    val labels = remember(orbs, apps) {
+        orbs.map { o ->
+            val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.label ?: if (o.folder) "Priečinok" else "Aplikácia" }
+            tm.measure(if (o.folder) "$name · ${o.apps.size}" else name, TextStyle(color = H.Text, fontSize = 11.sp))
         }
     }
-}
+    val cur by rememberUpdatedState(orbs)
+    val tap by rememberUpdatedState(onOrb)
+    val long by rememberUpdatedState(onOrbLong)
+    val core by rememberUpdatedState(onCore)
+    val empty by rememberUpdatedState(onEmptyLong)
+    val geo = remember { FloatArray(4) } // cx, cy, R, coreR
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun OrbItem(
-    o: Orb, i: Int, geom: OrbitGeom, time: FloatState, s: Settings, global: Color,
-    onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit,
-) {
-    val dens = LocalDensity.current
-    val dDp = with(dens) { geom.d.toDp() }
-    val labelDp = with(dens) { geom.label.toDp() }
-    val col = accentOf(o.color, global)
-    val style = if (o.style >= 0) o.style else (i * 3 + 1) % 5
-    val apps by Apps.list.collectAsState()
-    val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.label ?: if (o.folder) "Priečinok" else "Aplikácia" }
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 1f else 0f, label = "press")
-    Box(
-        Modifier
-            .size(dDp * 1.8f, dDp + labelDp)
-            .graphicsLayer {
-                val t = time.floatValue * s.speed
-                val p = geom.pos(i, if (s.rotateOrbs) t else 0f)
-                translationX = p.x - size.width / 2
-                translationY = p.y - geom.label - geom.d / 2 + sin(t * 0.8f + i * 1.3f) * 3f * density
-            },
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.height(labelDp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                T(name, 11.sp, H.Dim)
-                if (o.folder) T("${o.apps.size}", 14.sp, H.Text, weight = FontWeight.Light)
-                Spacer(Modifier.height(3.dp))
+    Canvas(
+        modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val t0 = down.uptimeMillis
+                var last = t0
+                var dragging = false
+                var longDone = false
+                var total = Offset.Zero
+                val tracker = VelocityTracker()
+                tracker.addPosition(down.uptimeMillis, down.position)
+                sphere.touching = true
+                sphere.wx = 0f; sphere.wy = 0f
+                val hit = sphere.hit(down.position)
+                val onCoreHit = hit < 0 || sphere.pz[hit] < 0f &&
+                    hypot(down.position.x - geo[0], down.position.y - geo[1]) < geo[3]
+                val target = if (onCoreHit && hit >= 0 && sphere.pz[hit] < 0f) -2 else hit
+                pressed.intValue = if (target >= 0) target else -1
+                val longMs = viewConfiguration.longPressTimeoutMillis
+                while (true) {
+                    val ev = if (!dragging && !longDone)
+                        withTimeoutOrNull((longMs - (last - t0)).coerceAtLeast(1L)) { awaitPointerEvent() }
+                    else awaitPointerEvent()
+                    if (ev == null) {
+                        longDone = true
+                        pressed.intValue = -1
+                        val o = cur.getOrNull(target)
+                        if (o != null) long(o) else empty()
+                        continue
+                    }
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    last = ch.uptimeMillis
+                    if (!ch.pressed) {
+                        if (dragging) {
+                            val v = tracker.calculateVelocity()
+                            sphere.fling(v.x, v.y, geo[2].coerceAtLeast(1f))
+                        } else if (!longDone) {
+                            val o = cur.getOrNull(target)
+                            when {
+                                o != null -> tap(o)
+                                hypot(ch.position.x - geo[0], ch.position.y - geo[1]) < geo[3] -> core()
+                            }
+                        }
+                        break
+                    }
+                    val d = ch.positionChange()
+                    total += d
+                    tracker.addPosition(ch.uptimeMillis, ch.position)
+                    if (!dragging && !longDone && total.getDistance() > viewConfiguration.touchSlop) {
+                        dragging = true
+                        pressed.intValue = -1
+                    }
+                    if (dragging) {
+                        val r = geo[2].coerceAtLeast(1f)
+                        sphere.rotate(-d.y / r, d.x / r)
+                        ch.consume()
+                    }
+                }
+                sphere.touching = false
+                pressed.intValue = -1
             }
-            Box(
-                Modifier
-                    .size(dDp)
-                    .graphicsLayer { val k = 1f - 0.08f * press; scaleX = k; scaleY = k }
-                    .clip(CircleShape)
-                    .combinedClickable(src, indication = null, onClick = { onOrb(o) }, onLongClick = { onOrbLong(o) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(Modifier.fillMaxSize()) { drawOrbShell(col, style, time.floatValue * s.speed + i * 3.1f, o.folder, press) }
-                if (o.folder) {
-                    val keys = o.apps.take(6)
-                    keys.forEachIndexed { j, k -> key(k) { MiniIcon(k, j, keys.size, dDp, geom.d, time, s.speed, s.holoIcons, col) } }
-                } else {
-                    val ic = rememberIcon(o.app)
-                    if (ic != null) Image(
-                        ic, null,
-                        Modifier.size(dDp * 0.48f).graphicsLayer {
-                            val k = 1f + 0.035f * sin(time.floatValue * s.speed * 1.4f + i)
-                            scaleX = k; scaleY = k
-                        },
-                        colorFilter = if (s.holoIcons) holoFilter(col) else null,
-                    )
+        }
+    ) {
+        if (size.width < 2f || size.height < 2f) return@Canvas
+        val traw = time.floatValue
+        val t = traw * s.speed
+        val dp = density
+        val n = orbs.size
+        val c = center
+        val labelH = 30f * dp
+        val radius = ((minOf(size.width, size.height) / 2f) - 8f * dp).coerceAtLeast(60f * dp)
+        val d = (radius * 2.3f / sqrt(n.coerceAtLeast(1).toFloat())).coerceIn(44f * dp, 128f * dp) * s.orbScale
+        val R = (radius - d * 0.62f - labelH * 0.5f).coerceAtLeast(50f * dp)
+        val coreR = R * 0.46f
+        geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = coreR
+        sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)
+        sphere.project(c, R, d)
+
+        // obrys gule a drôtený model (rovník + poludníky)
+        drawCircle(Brush.radialGradient(listOf(Color.Transparent, acc.copy(alpha = 0.05f), acc.copy(alpha = 0.12f), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
+        drawCircle(acc.copy(alpha = 0.14f), R, c, style = Stroke(1f * dp))
+        val a = FloatArray(3); val b = FloatArray(3)
+        for (ring in 0 until 4) {
+            val seg = 64
+            for (k in 0 until seg) {
+                val u0 = k * TAU / seg; val u1 = (k + 1) * TAU / seg
+                fun pt(u: Float, out: FloatArray) = when (ring) {
+                    0 -> sphere.tx(cos(u), 0f, sin(u), out)
+                    1 -> sphere.tx(cos(u), sin(u), 0f, out)
+                    2 -> sphere.tx(0f, sin(u), cos(u), out)
+                    else -> sphere.tx(cos(u) * 0.7f, 0.714f, sin(u) * 0.7f, out)
+                }
+                pt(u0, a); pt(u1, b)
+                val f = ((a[2] + b[2]) / 2f + 1f) / 2f
+                drawLine(acc.copy(alpha = 0.04f + 0.16f * f), Offset(c.x + a[0] * R, c.y + a[1] * R), Offset(c.x + b[0] * R, c.y + b[1] * R), (0.6f + 0.8f * f) * dp)
+            }
+        }
+
+        fun drawOrb(i: Int) {
+            val o = orbs[i]
+            val f = (sphere.pz[i] + 1f) / 2f
+            val r = sphere.pr[i]
+            val p = Offset(sphere.px[i], sphere.py[i])
+            val col = accentOf(o.color, acc)
+            val style = if (o.style >= 0) o.style else (i * 3 + 1) % 5
+            val pr = if (pressed.intValue == i) press.value else 0f
+            val rr = r * (1f - 0.08f * pr)
+            val fade = 0.3f + 0.7f * f
+            // spojnica z jadra
+            if (s.orbLines && f > 0.4f) {
+                val dir = p - c
+                val len = dir.getDistance().coerceAtLeast(1f)
+                val from = c + dir * (coreR * 0.95f / len)
+                val to = p - dir * (rr * 1.05f / len)
+                if ((to - from).getDistance() > 4f * dp) {
+                    drawLine(Brush.linearGradient(listOf(col.copy(alpha = 0.02f), col.copy(alpha = 0.22f * f)), from, to), from, to, 0.8f * dp)
+                    val q = (t * 0.22f + i * 0.137f) % 1f
+                    drawCircle(col.copy(alpha = 0.8f * (1f - q) * f), 1.8f * dp, from + (to - from) * q)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun MiniIcon(k: String, j: Int, m: Int, dDp: androidx.compose.ui.unit.Dp, dPx: Float, time: FloatState, speed: Float, holo: Boolean, col: Color) {
-    val ic = rememberIcon(k) ?: return
-    Image(
-        ic, null,
-        Modifier
-            .size(dDp * (if (m <= 3) 0.3f else 0.25f))
-            .graphicsLayer {
-                val a = time.floatValue * speed * 0.35f + j * TAU / m
-                val r = dPx * (if (m == 1) 0f else 0.27f)
-                translationX = cos(a) * r
-                translationY = sin(a) * r
+            drawOrbShell(p, rr, col.copy(alpha = col.alpha * fade), style, t + i * 3.1f, o.folder, pr)
+            val filter = if (s.holoIcons) holoFilter(col) else null
+            if (o.folder) {
+                val keys = o.apps.take(6)
+                val m = keys.size
+                keys.forEachIndexed { j, k ->
+                    val img = icons[k] ?: return@forEachIndexed
+                    val ang = t * 0.35f + j * TAU / m
+                    val orr = if (m == 1) 0f else rr * 0.55f
+                    val isz = rr * (if (m <= 3) 0.6f else 0.5f)
+                    val q = Offset(p.x + cos(ang) * orr, p.y + sin(ang) * orr)
+                    drawImage(img, dstOffset = IntOffset((q.x - isz / 2).toInt(), (q.y - isz / 2).toInt()),
+                        dstSize = IntSize(isz.toInt(), isz.toInt()), alpha = fade, colorFilter = filter)
+                }
+            } else {
+                val img = icons[o.app]
+                if (img != null) {
+                    val isz = rr * 0.96f * (1f + 0.035f * sin(t * 1.4f + i))
+                    drawImage(img, dstOffset = IntOffset((p.x - isz / 2).toInt(), (p.y - isz / 2).toInt()),
+                        dstSize = IntSize(isz.toInt(), isz.toInt()), alpha = fade, colorFilter = filter)
+                }
             }
-            .clip(CircleShape),
-        colorFilter = if (holo) holoFilter(col) else null,
-    )
+            // popisok nad orbom
+            if (f > 0.3f) {
+                val l = labels.getOrNull(i) ?: return
+                drawText(l, topLeft = Offset(p.x - l.size.width / 2f, p.y - rr - l.size.height - 3f * dp),
+                    alpha = ((f - 0.3f) / 0.7f).coerceIn(0f, 1f))
+            }
+        }
+
+        // zadné orby, potom jadro, potom predné
+        var k = 0
+        while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
+        drawCore(s.core, galaxy, t, c, coreR, acc)
+        while (k < n) { drawOrb(sphere.order[k]); k++ }
+    }
 }
 
 /** Okno otvoreného priečinka – aplikácie ako svietiace bubliny, ktoré jemne plávajú. */
