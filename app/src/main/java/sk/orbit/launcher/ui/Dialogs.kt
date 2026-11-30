@@ -508,6 +508,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Toggle("Samovoľné otáčanie gule", "Guľa orbov sa pomaly otáča aj bez dotyku", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
                 Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcim impulzom", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
+                Toggle("Otáčanie ikon v priečinkoch", "Miniatúry aplikácií krúžia vo vnútri orbu priečinka", s.spinFolderIcons) { v -> Store.update { it.copy(spinFolderIcons = v) } }
                 Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                 SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
                 SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }

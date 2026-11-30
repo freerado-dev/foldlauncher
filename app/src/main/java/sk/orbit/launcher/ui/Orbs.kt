@@ -396,7 +396,7 @@ fun OrbitArea(
                 val m = keys.size
                 keys.forEachIndexed { j, k ->
                     val img = icons[k] ?: return@forEachIndexed
-                    val ang = t * 0.35f + j * TAU / m
+                    val ang = (if (s.spinFolderIcons) t * 0.35f else -PI.toFloat() / 2) + j * TAU / m
                     val orr = if (m == 1) 0f else rr * 0.55f
                     val isz = rr * (if (m <= 3) 0.6f else 0.5f)
                     val q = Offset(p.x + cos(ang) * orr, p.y + sin(ang) * orr)
