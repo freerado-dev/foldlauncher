@@ -25,7 +25,7 @@ object Neu {
     val Bg get() = base
     // svetlo a tieň sa odvodzujú zo základnej farby, takže boxy vyzerajú mäkko pri každom odtieni
     val Light get() = if (dark) lerp(base, Color.White, 0.09f) else lerp(base, Color.White, 0.75f)
-    val Dark get() = if (dark) lerp(base, Color.Black, 0.5f) else lerp(base, Color(0xFF1C2A40), 0.28f)
+    val Dark get() = if (dark) lerp(base, Color.Black, 0.5f) else lerp(base, Color(0xFF1C2A40), 0.42f)
     val Text get() = if (dark) Color(0xFFE9EBEF) else Color(0xFF2B2F36)
     val TextSoft get() = if (dark) Color(0xFFADB3BC) else Color(0xFF5C636D)
     val Icon get() = if (dark) Color(0xFFBCC2CB) else Color(0xFF666B73)
@@ -56,17 +56,41 @@ fun Modifier.neuBox(radius: Dp = 22.dp, inset: Dp = 7.dp, pad: Dp = 0.dp, circle
         val r = if (circle) size.minDimension / 2f else radius.toPx()
         val d = depth.toPx()
         val blur = d * 2.2f
+        val w = size.width
+        val h = size.height
         drawIntoCanvas { c ->
             val p = Paint().asFrameworkPaint().apply {
                 isAntiAlias = true
                 color = Neu.Bg.toArgb()
             }
             val nc = c.nativeCanvas
-            p.setShadowLayer(blur, d, d, Neu.Dark.copy(alpha = if (Neu.dark) 1f else 0.85f).toArgb())
-            nc.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
+            // 1) jemný tieň dookola – aby bol box vystúpený zo všetkých strán aj na veľmi svetlom pozadí
+            p.setShadowLayer(d * 1.6f, 0f, d * 0.3f, Neu.Dark.copy(alpha = if (Neu.dark) 0.7f else 0.45f).toArgb())
+            nc.drawRoundRect(0f, 0f, w, h, r, r, p)
+            // 2) hlavný tieň vpravo dole
+            p.setShadowLayer(blur, d, d, Neu.Dark.copy(alpha = if (Neu.dark) 1f else 0.8f).toArgb())
+            nc.drawRoundRect(0f, 0f, w, h, r, r, p)
+            // 3) svetlo vľavo hore
             p.setShadowLayer(blur, -d, -d, Neu.Light.toArgb())
-            nc.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
+            nc.drawRoundRect(0f, 0f, w, h, r, r, p)
             p.clearShadowLayer()
-            nc.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
+            nc.drawRoundRect(0f, 0f, w, h, r, r, p)
+            // 4) tenká hrana: svetlá vľavo hore, tmavšia vpravo dole – obrys je vidieť pri každej farbe
+            val sw = 1.2f * density
+            val edge = android.graphics.LinearGradient(
+                0f, 0f, w, h,
+                intArrayOf(
+                    Neu.Light.copy(alpha = 0.9f).toArgb(),
+                    Neu.Bg.toArgb(),
+                    Neu.Dark.copy(alpha = if (Neu.dark) 0.9f else 0.55f).toArgb(),
+                ),
+                floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP,
+            )
+            val ep = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = sw
+                shader = edge
+            }
+            nc.drawRoundRect(sw / 2, sw / 2, w - sw / 2, h - sw / 2, r, r, ep)
         }
     }.clip(if (circle) RoundedCornerShape(50) else RoundedCornerShape(radius)).padding(pad)
