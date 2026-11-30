@@ -21,7 +21,7 @@ enum class BadgeStyle(val label: String) { NONE("Vypnuté"), DOT("Bodka"), COUNT
 
 enum class DrawerStyle(val label: String) { LIST("Zoznam"), GRID("Mriežka") }
 
-enum class ClockStyle(val label: String) { LARGE("Veľké"), STACKED("Pod sebou"), MINIMAL("Malé") }
+enum class ClockStyle(val label: String) { LARGE("Veľké"), STACKED("Pod sebou"), MINIMAL("Malé"), TINY("Extra malé") }
 
 /** Vzhľad celého launchera. */
 enum class LauncherTheme(val label: String) { STANDARD("Štandard"), HOLO("Hologram"), NEU("Aesthetic White"), NEU_DARK("Aesthetic Dark") }

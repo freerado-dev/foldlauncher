@@ -462,10 +462,15 @@ private fun ClockView(ui: LauncherUi, s: Settings, wDp: Dp, hDp: Dp) {
             }
         }
         // Malé: čas v ľavom hornom rohu, počasie hneď vedľa, pod tým dátum a udalosť.
-        ClockStyle.MINIMAL -> Box(Modifier.fillMaxSize().holoPanel(s, 4.dp).padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.TopStart) {
+        ClockStyle.MINIMAL, ClockStyle.TINY -> Box(
+            Modifier.fillMaxSize().holoPanel(s, 4.dp).padding(horizontal = 6.dp, vertical = if (s.clockStyle == ClockStyle.TINY) 0.dp else 2.dp),
+            contentAlignment = Alignment.TopStart,
+        ) {
             Column {
-                val tSize = minOf(hDp * (0.78f - 0.17f * lines), wDp * 0.24f)
-                val small = minOf(tSize * 0.36f, 20.dp)
+                // „Extra malé“: čas o pätinu menší, celý obsah zarovnaný hore a riadky tesnejšie pod sebou
+                val tiny = s.clockStyle == ClockStyle.TINY
+                val tSize = minOf(hDp * (0.78f - 0.17f * lines), wDp * 0.24f) * (if (tiny) 0.8f else 1f)
+                val small = minOf(tSize * (if (tiny) 0.42f else 0.36f), 20.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(time, style = labelStyle(s, sp(tSize), clockColor(s)), fontWeight = FontWeight.Medium, fontFamily = ff,
                         maxLines = 1, lineHeight = sp(tSize), modifier = clockClick)
@@ -475,7 +480,7 @@ private fun ClockView(ui: LauncherUi, s: Settings, wDp: Dp, hDp: Dp) {
                     }
                 }
                 if (s.clockDate) Text(date, style = labelStyle(s, sp(small), clockColor(s)), fontFamily = ff, maxLines = 1, modifier = clockClick)
-                EventLine(ui, s, sp(small), refreshKey, gap = tSize * 0.22f)
+                EventLine(ui, s, sp(small), refreshKey, gap = tSize * (if (tiny) 0.12f else 0.22f))
             }
         }
     }
