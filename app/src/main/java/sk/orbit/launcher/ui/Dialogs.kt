@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -480,6 +482,21 @@ fun SettingsScreen(
     val layouts by Store.layouts.collectAsState()
     val lay = layouts[profile] ?: Store.layout(profile)
     var showHidden by remember { mutableStateOf(false) }
+    val bctx = androidx.compose.ui.platform.LocalContext.current
+    val backupL = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val ok = runCatching { bctx.contentResolver.openOutputStream(uri)?.use { it.write(Store.exportJson().toByteArray()) } }.isSuccess
+            android.widget.Toast.makeText(bctx, if (ok) "Záloha uložená" else "Zálohu sa nepodarilo uložiť", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val restoreL = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val text = runCatching { bctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+            val ok = text != null && Store.importJson(bctx, text)
+            if (ok) Apps.reload()
+            android.widget.Toast.makeText(bctx, if (ok) "Záloha obnovená" else "Súbor nie je záloha Orbit Launchera", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     val werr by Weather.error.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val acc = LocalAccent.current
@@ -587,6 +604,14 @@ fun SettingsScreen(
 
                 Section("Povolenia")
                 Toggle("Kalendár", "Udalosti v paneli a widgete", Agenda.hasPermission(ctx)) { onAskCalendar() }
+
+                Section("Záloha")
+                MenuRow(Icons.Filled.Save, "Vytvoriť zálohu launchera a nastavení") {
+                    backupL.launch("orbit-zaloha-" + java.time.LocalDate.now() + ".json")
+                }
+                MenuRow(Icons.Filled.Restore, "Obnoviť zo zálohy") { restoreL.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                T("Záloha obsahuje orby, priečinky, poradie aplikácií, rozloženie panelov pre každý displej, všetky nastavenia, premenovania, skryté aplikácie aj poznámku.",
+                    11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
 
                 Section("Launcher")
                 MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
@@ -705,7 +730,22 @@ fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> U
         MenuRow(Icons.Filled.Check, if (pk == "clock") "Predvolené – budíky (Hodiny)" else "Predvolené – aplikácia počasia") {
             up { if (pk == "clock") it.copy(clockApp = "") else it.copy(weatherApp = "") }; picking = null
         }
-        MenuRow(Icons.Filled.Apps, "Vybrať aplikáciu…") { picking = pk + ":app" }
+        if (pk == "weather") {
+            val ctx2 = androidx.compose.ui.platform.LocalContext.current
+            val extras = remember { Apps.hiddenWeatherApps(ctx2) }
+            extras.forEach { e ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { up { it.copy(weatherApp = e.key) }; picking = null }
+                        .padding(horizontal = 10.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(24.dp)) { e.icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                    Spacer(Modifier.width(14.dp))
+                    T(e.label, 14.sp, H.Text, Modifier.weight(1f))
+                }
+            }
+        }
+        MenuRow(Icons.Filled.Apps, "Vybrať inú aplikáciu…") { picking = pk + ":app" }
     }
     if (pk != null && pk.endsWith(":app")) AppPicker(if (pk.startsWith("clock")) "Aplikácia pre hodiny" else "Aplikácia pre počasie", false, emptyList(), { picking = null }) { keys ->
         val k = keys.firstOrNull() ?: ""
@@ -717,7 +757,9 @@ fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> U
 @Composable
 private fun TapAppRow(title: String, key: String, default: String, onPick: () -> Unit) {
     val apps by Apps.list.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val a = apps.firstOrNull { it.key == key }
+    val extraLabel = remember(key) { if (key.startsWith(Apps.ACT)) Apps.labelForKey(ctx, key) else null }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             T(title, 14.sp, H.Text)
@@ -727,7 +769,7 @@ private fun TapAppRow(title: String, key: String, default: String, onPick: () ->
                     Box(Modifier.size(18.dp)) { if (ic != null) Image(ic, null, Modifier.fillMaxSize()) }
                     Spacer(Modifier.width(6.dp))
                 }
-                T(a?.label ?: default, 12.sp, H.Dim)
+                T(a?.label ?: extraLabel ?: default, 12.sp, H.Dim)
             }
         }
         GlassButton("Zmeniť", onClick = onPick)

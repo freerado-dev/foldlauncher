@@ -159,6 +159,28 @@ object Store {
         }
     }
 
+    // ---------- záloha ----------
+    /** Celé nastavenie launchera (orby, priečinky, rozloženie, poznámka, história) ako JSON. */
+    fun exportJson(): String {
+        val o = JSONObject().put("app", "OrbitLauncher").put("version", 1).put("time", System.currentTimeMillis())
+        val data = JSONObject()
+        prefs.all.forEach { (k, v) -> if (v is String) data.put(k, v) }
+        o.put("data", data)
+        return o.toString(2)
+    }
+
+    /** Obnoví zálohu – vráti false, ak súbor nie je záloha Orbit Launchera. */
+    fun importJson(ctx: Context, text: String): Boolean = runCatching {
+        val o = JSONObject(text)
+        if (o.optString("app") != "OrbitLauncher") return false
+        val data = o.getJSONObject("data")
+        val e = prefs.edit().clear()
+        data.keys().forEach { k -> e.putString(k, data.getString(k)) }
+        e.commit()
+        init(ctx)
+        true
+    }.getOrDefault(false)
+
     // ---------- nastavenia ----------
     fun update(f: (Settings) -> Settings) {
         settings.value = f(settings.value)

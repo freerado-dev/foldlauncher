@@ -132,6 +132,58 @@ object Apps {
         }
     }
 
+    // ---------- skryté aplikácie počasia (Samsung Počasie nemá ikonu v zozname) ----------
+    class Extra(val key: String, val label: String, val icon: ImageBitmap?)
+
+    fun hiddenWeatherApps(c: Context): List<Extra> {
+        val pm = c.packageManager
+        val known = list.value.map { it.component.flattenToString() }.toSet()
+        val words = listOf("weather", "počas", "pocas", "daemonapp", "accuweather", "meteo")
+        return runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN), android.content.pm.PackageManager.MATCH_ALL) }
+            .getOrDefault(emptyList())
+            .filter { ri ->
+                val ai = ri.activityInfo ?: return@filter false
+                val cn = ComponentName(ai.packageName, ai.name).flattenToString()
+                if (!ai.exported || cn in known) return@filter false
+                val label = ri.loadLabel(pm).toString()
+                val hay = (ai.packageName + " " + ai.name + " " + label).lowercase()
+                words.any { hay.contains(it) }
+            }
+            .distinctBy { it.activityInfo.packageName + "/" + it.activityInfo.name }
+            .take(20)
+            .map { ri ->
+                val ai = ri.activityInfo
+                val appLabel = runCatching { pm.getApplicationLabel(ai.applicationInfo).toString() }.getOrDefault(ai.packageName)
+                val actLabel = ri.loadLabel(pm).toString()
+                Extra(
+                    ACT + ComponentName(ai.packageName, ai.name).flattenToString(),
+                    if (actLabel == appLabel) appLabel else "$appLabel – $actLabel",
+                    runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull(),
+                )
+            }
+    }
+
+    const val ACT = "act:"
+
+    fun labelForKey(c: Context, key: String): String? {
+        if (key.startsWith(ACT)) {
+            val cn = ComponentName.unflattenFromString(key.removePrefix(ACT)) ?: return null
+            return runCatching { c.packageManager.getActivityInfo(cn, 0).loadLabel(c.packageManager).toString() }.getOrNull()
+        }
+        return find(key)?.label
+    }
+
+    /** Spustí bežnú aplikáciu aj skrytú aktivitu („act:balík/trieda“). */
+    fun launchKey(c: Context, key: String): Boolean {
+        if (key.startsWith(ACT)) {
+            val cn = ComponentName.unflattenFromString(key.removePrefix(ACT)) ?: return false
+            return runCatching { c.startActivity(Intent(Intent.ACTION_MAIN).setComponent(cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        if (find(key) == null) return false
+        launch(c, key)
+        return true
+    }
+
     // ---------- skratky aplikácií (po podržaní) ----------
     fun shortcuts(a: AppInfo): List<android.content.pm.ShortcutInfo> = runCatching {
         if (!la.hasShortcutHostPermission()) return emptyList()
@@ -271,14 +323,14 @@ object Sys {
     /** Ťuknutie na hodiny: zvolená aplikácia, inak budíky (aplikácia Hodiny). */
     fun openClock(ctx: Context) {
         val k = Store.settings.value.clockApp
-        if (k.isNotBlank() && Apps.find(k) != null) { Apps.launch(ctx, k); return }
+        if (k.isNotBlank() && Apps.launchKey(ctx, k)) return
         openAlarms(ctx)
     }
 
     /** Ťuknutie na počasie: zvolená aplikácia, inak Samsung Počasie / iná aplikácia počasia, inak web. */
     fun openWeather(ctx: Context) {
         val k = Store.settings.value.weatherApp
-        if (k.isNotBlank() && Apps.find(k) != null) { Apps.launch(ctx, k); return }
+        if (k.isNotBlank() && Apps.launchKey(ctx, k)) return
         val pm = ctx.packageManager
         for (pkg in listOf("com.sec.android.daemonapp", "com.samsung.android.weather", "com.google.android.apps.weather")) {
             val i = pm.getLaunchIntentForPackage(pkg)
