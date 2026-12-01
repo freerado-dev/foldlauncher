@@ -1,3 +1,4 @@
 <resources>
     <string name="admin_desc">Umožní Orbit Launcheru zamknúť obrazovku dvojitým ťuknutím na plochu. Nič iné nerobí.</string>
+    <string name="lock_desc">Orbit Launcher používa túto službu len na zamknutie obrazovky dvojitým ťuknutím na plochu (odtlačok prsta a tvár potom fungujú normálne) a na otvorenie notifikácií. Nečíta obsah obrazovky.</string>
 </resources>

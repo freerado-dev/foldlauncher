@@ -608,9 +608,17 @@ fun SettingsScreen(
 
                 Section("Gestá")
                 Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
-                if (s.doubleTapLock) MenuRow(Icons.Filled.Settings,
-                    if (sk.orbit.launcher.data.Lock.enabled(ctx)) "Zamykanie obrazovky: povolené" else "Povoliť zamykanie obrazovky") {
-                    sk.orbit.launcher.data.Lock.requestAdmin(ctx)
+                if (s.doubleTapLock) {
+                    MenuRow(Icons.Filled.Settings,
+                        if (sk.orbit.launcher.data.Lock.serviceOn) "Služba zamknutia (Dostupnosť): zapnutá" else "Zapnúť službu zamknutia – biometria ostane") {
+                        sk.orbit.launcher.data.Lock.openAccessibility(ctx)
+                    }
+                    MenuRow(Icons.Filled.Settings,
+                        if (sk.orbit.launcher.data.Lock.enabled(ctx)) "Záložné zamykanie (správca zariadenia): povolené" else "Záložné zamykanie cez správcu zariadenia") {
+                        sk.orbit.launcher.data.Lock.requestAdmin(ctx)
+                    }
+                    T("Služba Dostupnosti zamyká ako tlačidlo – odtlačok a tvár potom fungujú. Správca zariadenia sa použije, len keď služba nie je zapnutá, a po ňom systém pýta PIN.",
+                        11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
                 }
 
                 Section("Povolenia")

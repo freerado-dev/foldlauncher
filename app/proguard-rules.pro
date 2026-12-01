@@ -2,3 +2,4 @@
 -keepattributes SourceFile,LineNumberTable
 -keep class sk.orbit.launcher.data.BadgeService { *; }
 -keep class sk.orbit.launcher.data.LockAdmin { *; }
+-keep class sk.orbit.launcher.data.LockService { *; }
