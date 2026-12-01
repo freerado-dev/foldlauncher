@@ -199,6 +199,15 @@ fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Uni
         MenuRow(Icons.Filled.Workspaces, if (st.rotateOrbs) "Zastaviť otáčanie orbov" else "Spustiť otáčanie orbov") {
             Store.update { it.copy(rotateOrbs = !it.rotateOrbs) }; onDismiss()
         }
+        val ctx0 = androidx.compose.ui.platform.LocalContext.current
+        MenuRow(Icons.Filled.Save, "Uložiť polohu orbov ako východziu") {
+            SphereBus.pose()?.let { p -> Store.update { it.copy(homePose = p, homePoseOn = true) } }
+            android.widget.Toast.makeText(ctx0, "Východzia poloha uložená – orby sa do nej budú vracať", android.widget.Toast.LENGTH_SHORT).show()
+            onDismiss()
+        }
+        if (st.homePose.size == 9) MenuRow(Icons.Filled.Workspaces, if (st.homePoseOn) "Vypnúť východziu polohu (voľné orby)" else "Zapnúť východziu polohu") {
+            Store.update { it.copy(homePoseOn = !it.homePoseOn) }; onDismiss()
+        }
         MenuRow(Icons.Filled.Apps, "Zoznam aplikácií", onClick = onDrawer)
         MenuRow(Icons.Filled.Settings, "Nastavenia launchera", onClick = onSettings)
     }
@@ -543,7 +552,15 @@ fun SettingsScreen(
                         SettingsCategory(Icons.Filled.Info, "Launcher", "Predvolený launcher, obnovenie orbov") { page = "about" }
                     }
                     "look" -> {
-                        Toggle("Otáčanie orbov okolo stredu", "Vypnuté: orby stoja na mieste, stred, galaxia aj animácie bežia ďalej. Prstom sa guľa dá otočiť stále.", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
+                        Toggle("Východzia poloha orbov", if (s.homePose.size == 9) "Zapnuté: po otočení sa orby po chvíli vrátia do uloženej polohy. Vypnuté: ostanú tak, ako ich necháš." else "Najprv ulož polohu tlačidlom nižšie", s.homePoseOn) { v ->
+                    if (v && s.homePose.size != 9) sk.orbit.launcher.ui.SphereBus.pose()?.let { p -> Store.update { it.copy(homePose = p, homePoseOn = true) } }
+                    else Store.update { it.copy(homePoseOn = v) }
+                }
+                MenuRow(Icons.Filled.Save, if (s.homePose.size == 9) "Uložiť aktuálnu polohu ako východziu (prepísať)" else "Uložiť aktuálnu polohu ako východziu") {
+                    sk.orbit.launcher.ui.SphereBus.pose()?.let { p -> Store.update { it.copy(homePose = p, homePoseOn = true) } }
+                    android.widget.Toast.makeText(ctx, "Východzia poloha orbov uložená", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                Toggle("Otáčanie orbov okolo stredu", "Vypnuté: orby stoja na mieste, stred, galaxia aj animácie bežia ďalej. Prstom sa guľa dá otočiť stále.", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
                         Spacer(Modifier.height(6.dp))
                         T("Farba témy", 14.sp, H.Text, Modifier.padding(start = 6.dp))
                         Spacer(Modifier.height(8.dp))

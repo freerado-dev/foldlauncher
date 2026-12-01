@@ -100,6 +100,13 @@ private const val TAU = (2 * PI).toFloat()
  * Guľa orbov – rozmiestnenie bodov na guli (Fibonacciho špirála),
  * otáčanie prstom so zotrvačnosťou a premietanie do 2D.
  */
+/** Prístup k aktuálnej guli (uloženie východzej polohy, návrat po stlačení Domov). */
+object SphereBus {
+    @Volatile var current: Sphere? = null
+    fun pose(): List<Float>? = current?.m?.toList()
+    fun goHome() { current?.homeNow = true }
+}
+
 class Sphere {
     /** Rotačná matica 3×3 (po riadkoch). */
     val m = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
@@ -170,15 +177,64 @@ class Sphere {
     }
 
     /** Krok fyziky: zotrvačnosť sa pomaly vracia k samovoľnému otáčaniu. */
+    /** Východzia poloha (matica 3×3) – ak je nastavená, guľa sa do nej po chvíli sama vráti. */
+    var target: FloatArray? = null
+    /** Vrátiť sa hneď (napr. po stlačení Domov). */
+    @Volatile var homeNow = false
+    private var idleSince = 0f
+
     fun step(t: Float, auto: Float) {
-        if (lastT < 0f || t < lastT) { lastT = t; return }
+        if (lastT < 0f || t < lastT) { lastT = t; idleSince = t; return }
         val dt = (t - lastT).coerceAtMost(0.05f)
         lastT = t
-        if (touching) return
+        if (touching) { idleSince = t; homeNow = false; return }
+        val tg = target
+        if (tg != null && (homeNow || t - idleSince > 2.5f)) {
+            // plynulý návrat do východzej polohy (interpolácia kvaterniónov)
+            val d = exp(-dt * 7f)
+            wx *= d; wy *= d
+            rotate(wx * dt, wy * dt)
+            val q = quat(m); val qt = quat(tg)
+            var dot = q[0] * qt[0] + q[1] * qt[1] + q[2] * qt[2] + q[3] * qt[3]
+            if (dot < 0f) { for (i in 0..3) qt[i] = -qt[i]; dot = -dot }
+            val f = 1f - exp(-dt * (if (homeNow) 6f else 2.6f))
+            for (i in 0..3) q[i] += (qt[i] - q[i]) * f
+            val n = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
+            for (i in 0..3) q[i] /= n
+            fromQuat(q, m)
+            if (dot > 0.99999f) homeNow = false
+            return
+        }
         val k = exp(-dt * 1.6f)
         wx = wx * k
         wy = auto + (wy - auto) * k
         rotate(wx * dt, wy * dt)
+    }
+
+    private fun quat(r: FloatArray): FloatArray {
+        val tr = r[0] + r[4] + r[8]
+        val q = FloatArray(4) // w, x, y, z
+        if (tr > 0f) {
+            val sq = sqrt(tr + 1f) * 2f
+            q[0] = 0.25f * sq; q[1] = (r[7] - r[5]) / sq; q[2] = (r[2] - r[6]) / sq; q[3] = (r[3] - r[1]) / sq
+        } else if (r[0] > r[4] && r[0] > r[8]) {
+            val sq = sqrt(1f + r[0] - r[4] - r[8]) * 2f
+            q[0] = (r[7] - r[5]) / sq; q[1] = 0.25f * sq; q[2] = (r[1] + r[3]) / sq; q[3] = (r[2] + r[6]) / sq
+        } else if (r[4] > r[8]) {
+            val sq = sqrt(1f + r[4] - r[0] - r[8]) * 2f
+            q[0] = (r[2] - r[6]) / sq; q[1] = (r[1] + r[3]) / sq; q[2] = 0.25f * sq; q[3] = (r[5] + r[7]) / sq
+        } else {
+            val sq = sqrt(1f + r[8] - r[0] - r[4]) * 2f
+            q[0] = (r[3] - r[1]) / sq; q[1] = (r[2] + r[6]) / sq; q[2] = (r[5] + r[7]) / sq; q[3] = 0.25f * sq
+        }
+        return q
+    }
+
+    private fun fromQuat(q: FloatArray, r: FloatArray) {
+        val w = q[0]; val x = q[1]; val y = q[2]; val z = q[3]
+        r[0] = 1 - 2 * (y * y + z * z); r[1] = 2 * (x * y - z * w); r[2] = 2 * (x * z + y * w)
+        r[3] = 2 * (x * y + z * w); r[4] = 1 - 2 * (x * x + z * z); r[5] = 2 * (y * z - x * w)
+        r[6] = 2 * (x * z - y * w); r[7] = 2 * (y * z + x * w); r[8] = 1 - 2 * (x * x + y * y)
     }
 
     fun fling(vx: Float, vy: Float, radius: Float) {
@@ -235,6 +291,9 @@ fun OrbitArea(
     val acc = LocalAccent.current
     val apps by Apps.list.collectAsState()
     val sphere = remember { Sphere() }
+    SphereBus.current = sphere
+    // východzia poloha orbov
+    sphere.target = if (s.homePoseOn && s.homePose.size == 9) s.homePose.toFloatArray() else null
     sphere.setCount(orbs.size)
     val pressed = remember { mutableIntStateOf(-1) }
     val press = animateFloatAsState(if (pressed.intValue >= 0) 1f else 0f, label = "press")

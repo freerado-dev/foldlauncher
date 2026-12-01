@@ -241,6 +241,8 @@ fun OrbitRoot() {
             folderId = null
             editMode = false
             if (drawer.value > 0f) closeDrawer()
+            // Domov: orby hneď späť do východzej polohy (ak je zapnutá)
+            if (Store.settings.value.homePoseOn) SphereBus.goHome()
         }
     }
 

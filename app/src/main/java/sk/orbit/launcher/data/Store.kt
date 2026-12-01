@@ -82,6 +82,8 @@ data class Settings(
     val spinFolderIcons: Boolean = true,
     val doubleTapLock: Boolean = true,
     val lineStrength: Float = 1f,
+    val homePoseOn: Boolean = false,
+    val homePose: List<Float> = emptyList(),
     val clockApp: String = "",
     val weatherApp: String = "",
     val badges: Boolean = true,
@@ -299,7 +301,8 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("lineStrength", s.lineStrength.toDouble()).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("lineStrength", s.lineStrength.toDouble())
+        .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -348,6 +351,8 @@ object Store {
             spinFolderIcons = j.optBoolean("spinFolderIcons", true),
             doubleTapLock = j.optBoolean("doubleTapLock", true),
             lineStrength = j.optDouble("lineStrength", 1.0).toFloat(),
+            homePoseOn = j.optBoolean("homePoseOn", false),
+            homePose = j.optJSONArray("homePose")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
             clockApp = j.optString("clockApp", ""),
             weatherApp = j.optString("weatherApp", ""),
             badges = j.optBoolean("badges", d.badges),
