@@ -528,7 +528,8 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Toggle("Samovoľné otáčanie gule", "Guľa orbov sa pomaly otáča aj bez dotyku", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
-                Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcim impulzom", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
+                Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcimi impulzmi", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
+                if (s.orbLines) SliderRow("Sila spojníc", s.lineStrength, 0.2f..2f, "${(s.lineStrength * 100).toInt()} %") { v -> Store.update { it.copy(lineStrength = v) } }
                 Toggle("Otáčanie ikon v priečinkoch", "Miniatúry aplikácií krúžia vo vnútri orbu priečinka", s.spinFolderIcons) { v -> Store.update { it.copy(spinFolderIcons = v) } }
                 Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                 SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
