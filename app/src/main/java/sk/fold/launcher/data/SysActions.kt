@@ -59,7 +59,18 @@ object SysActions {
         val s = LockService.instance
         when {
             s != null -> s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-            adminActive(ctx) -> runCatching { ctx.getSystemService(DevicePolicyManager::class.java).lockNow() }
+            adminActive(ctx) -> {
+                // Android pri zamknutí cez správcu zariadenia (lockNow) vždy vyžiada PIN/heslo – biometria
+                // sa pri ďalšom odomknutí nedá použiť. Prvé razy na to upozorníme.
+                val pr = ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+                val n = pr.getInt("admin_lock_hint", 0)
+                if (n < 3) {
+                    pr.edit().putInt("admin_lock_hint", n + 1).apply()
+                    Toast.makeText(ctx, "Zamknuté cez správcu zariadenia – Android teraz vyžiada PIN, nie odtlačok/tvár. " +
+                        "Pre biometriu zapni v Prístupnosti službu Fold Launcher.", Toast.LENGTH_LONG).show()
+                }
+                runCatching { ctx.getSystemService(DevicePolicyManager::class.java).lockNow() }
+            }
             else -> {
                 Toast.makeText(ctx, "Na zamykanie povoľ službu gest alebo správcu zariadenia (Nastavenia launchera → Povolenia)", Toast.LENGTH_LONG).show()
                 requestAdmin(ctx)
