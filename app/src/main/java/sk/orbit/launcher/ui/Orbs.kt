@@ -366,7 +366,6 @@ fun OrbitArea(
                 pressed.intValue = if (target >= 0) target else -1
                 val longMs = viewConfiguration.longPressTimeoutMillis
                 // potiahnutie nadol na prázdnom mieste = notifikácie (guľa sa pritom neotočí)
-                val m0 = sphere.m.copyOf()
                 val outside = hypot(down.position.x - geo[0], down.position.y - geo[1]) > geo[2] * 1.05f
                 var pullMode = false
                 var pulled = false
@@ -385,11 +384,7 @@ fun OrbitArea(
                     last = ch.uptimeMillis
                     if (!ch.pressed) {
                         val v = tracker.calculateVelocity()
-                        // rýchle švihnutie nadol začaté na prázdnom mieste (nie na orbe ani na strede)
-                        val flickDown = pullOn && dragging && hit < 0 && !onCoreHitCenter(down.position, geo) &&
-                            total.y > 90.dp.toPx() && total.y > abs(total.x) * 2f && (ch.uptimeMillis - t0) < 380 && v.y > 900f
-                        if (pullMode || flickDown) {
-                            if (flickDown) { System.arraycopy(m0, 0, sphere.m, 0, 9); sphere.wx = 0f; sphere.wy = 0f }
+                        if (pullMode) {
                             if (!pulled) pullDown()
                         } else if (dragging) {
                             sphere.fling(v.x, v.y, geo[2].coerceAtLeast(1f))
