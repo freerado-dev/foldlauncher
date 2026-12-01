@@ -660,6 +660,7 @@ fun SettingsScreen(
 
                     }
                     "gest" -> {
+                        Toggle("Potiahnutie nadol otvorí notifikácie", "Kdekoľvek na prázdnom mieste: mimo gule stačí ťah nadol, na guli rýchle švihnutie nadol", s.pullDownNotif) { v -> Store.update { it.copy(pullDownNotif = v) } }
                         Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
                         if (s.doubleTapLock) {
                             MenuRow(Icons.Filled.Settings,

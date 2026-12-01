@@ -307,6 +307,7 @@ fun OrbitRoot() {
                             onCore = { Sys.voice(ctx) },
                             onEmptyLong = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.HomeMenu },
                             onEmptyDoubleTap = { if (s.doubleTapLock) sk.orbit.launcher.data.Lock.lock(ctx) },
+                            onPullDown = { Sys.expandNotifications(ctx) },
                         )
                     }
                     if (editMode) GridOverlay(s, Modifier.fillMaxSize())
@@ -425,7 +426,7 @@ private fun CenterStage(
     modifier: Modifier, orbs: List<Orb>, folder: Orb?, s: Settings, time: FloatState, galaxy: Galaxy,
     edit: Boolean, profile: String, lay: sk.orbit.launcher.data.Layout,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
-    onEmptyDoubleTap: () -> Unit,
+    onEmptyDoubleTap: () -> Unit, onPullDown: () -> Unit,
 ) {
     val blur = animateFloatAsState(if (folder != null) 1f else 0f, tween(320), label = "blur")
     val acc = LocalAccent.current
@@ -442,7 +443,7 @@ private fun CenterStage(
                 alpha = 1f - 0.55f * b
                 renderEffect = if (b > 0.01f && Build.VERSION.SDK_INT >= 31) BlurEffect(18f * b * density, 18f * b * density, TileMode.Decal) else null
             },
-            onOrb, onOrbLong, onCore, onEmptyLong, ox, oy, onEmptyDoubleTap,
+            onOrb, onOrbLong, onCore, onEmptyLong, ox, oy, onEmptyDoubleTap, onPullDown,
         )
         if (orbs.isEmpty()) EmptyHint(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp))
         if (edit) {

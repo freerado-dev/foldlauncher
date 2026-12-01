@@ -100,6 +100,8 @@ private const val TAU = (2 * PI).toFloat()
  * Guľa orbov – rozmiestnenie bodov na guli (Fibonacciho špirála),
  * otáčanie prstom so zotrvačnosťou a premietanie do 2D.
  */
+private fun onCoreHitCenter(p: Offset, geo: FloatArray) = hypot(p.x - geo[0], p.y - geo[1]) < geo[3]
+
 /** Prístup k aktuálnej guli (uloženie východzej polohy, návrat po stlačení Domov). */
 object SphereBus {
     @Volatile var current: Sphere? = null
@@ -286,7 +288,7 @@ class Sphere {
 fun OrbitArea(
     orbs: List<Orb>, s: Settings, time: FloatState, galaxy: Galaxy, spread: Float, modifier: Modifier,
     onOrb: (Orb) -> Unit, onOrbLong: (Orb) -> Unit, onCore: () -> Unit, onEmptyLong: () -> Unit,
-    offX: Float = 0f, offY: Float = 0f, onEmptyDoubleTap: () -> Unit = {},
+    offX: Float = 0f, offY: Float = 0f, onEmptyDoubleTap: () -> Unit = {}, onPullDown: () -> Unit = {},
 ) {
     val acc = LocalAccent.current
     val apps by Apps.list.collectAsState()
@@ -338,6 +340,8 @@ fun OrbitArea(
     val core by rememberUpdatedState(onCore)
     val empty by rememberUpdatedState(onEmptyLong)
     val emptyDouble by rememberUpdatedState(onEmptyDoubleTap)
+    val pullDown by rememberUpdatedState(onPullDown)
+    val pullOn by rememberUpdatedState(s.pullDownNotif)
     val lastEmptyTap = remember { longArrayOf(0L) }
     val lastEmptyPos = remember { floatArrayOf(0f, 0f) }
     val geo = remember { FloatArray(4) } // cx, cy, R, coreR
@@ -361,6 +365,11 @@ fun OrbitArea(
                 val target = if (onCoreHit && hit >= 0 && sphere.pz[hit] < 0f) -2 else hit
                 pressed.intValue = if (target >= 0) target else -1
                 val longMs = viewConfiguration.longPressTimeoutMillis
+                // potiahnutie nadol na prázdnom mieste = notifikácie (guľa sa pritom neotočí)
+                val m0 = sphere.m.copyOf()
+                val outside = hypot(down.position.x - geo[0], down.position.y - geo[1]) > geo[2] * 1.05f
+                var pullMode = false
+                var pulled = false
                 while (true) {
                     val ev = if (!dragging && !longDone)
                         withTimeoutOrNull((longMs - (last - t0)).coerceAtLeast(1L)) { awaitPointerEvent() }
@@ -375,8 +384,14 @@ fun OrbitArea(
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                     last = ch.uptimeMillis
                     if (!ch.pressed) {
-                        if (dragging) {
-                            val v = tracker.calculateVelocity()
+                        val v = tracker.calculateVelocity()
+                        // rýchle švihnutie nadol začaté na prázdnom mieste (nie na orbe ani na strede)
+                        val flickDown = pullOn && dragging && hit < 0 && !onCoreHitCenter(down.position, geo) &&
+                            total.y > 90.dp.toPx() && total.y > abs(total.x) * 2f && (ch.uptimeMillis - t0) < 380 && v.y > 900f
+                        if (pullMode || flickDown) {
+                            if (flickDown) { System.arraycopy(m0, 0, sphere.m, 0, 9); sphere.wx = 0f; sphere.wy = 0f }
+                            if (!pulled) pullDown()
+                        } else if (dragging) {
                             sphere.fling(v.x, v.y, geo[2].coerceAtLeast(1f))
                         } else if (!longDone) {
                             val o = cur.getOrNull(target)
@@ -405,6 +420,13 @@ fun OrbitArea(
                     if (!dragging && !longDone && total.getDistance() > viewConfiguration.touchSlop) {
                         dragging = true
                         pressed.intValue = -1
+                        // mimo gule: ťah nadol hneď otvára notifikácie, guľou neotáča
+                        if (pullOn && outside && hit < 0 && total.y > 0f && total.y > abs(total.x)) pullMode = true
+                    }
+                    if (pullMode) {
+                        ch.consume()
+                        if (!pulled && total.y > 60.dp.toPx()) { pulled = true; pullDown() }
+                        continue
                     }
                     if (dragging) {
                         val r = geo[2].coerceAtLeast(1f)

@@ -81,6 +81,7 @@ data class Settings(
     val presetV: Int = 0,
     val spinFolderIcons: Boolean = true,
     val doubleTapLock: Boolean = true,
+    val pullDownNotif: Boolean = true,
     val lineStrength: Float = 1f,
     val homePoseOn: Boolean = false,
     val homePose: List<Float> = emptyList(),
@@ -301,7 +302,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("lineStrength", s.lineStrength.toDouble())
+        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("pullDownNotif", s.pullDownNotif).put("lineStrength", s.lineStrength.toDouble())
         .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
@@ -350,6 +351,7 @@ object Store {
             presetV = j.optInt("presetV", 0),
             spinFolderIcons = j.optBoolean("spinFolderIcons", true),
             doubleTapLock = j.optBoolean("doubleTapLock", true),
+            pullDownNotif = j.optBoolean("pullDownNotif", true),
             lineStrength = j.optDouble("lineStrength", 1.0).toFloat(),
             homePoseOn = j.optBoolean("homePoseOn", false),
             homePose = j.optJSONArray("homePose")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
