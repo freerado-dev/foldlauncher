@@ -51,6 +51,12 @@ import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Restore
@@ -189,6 +195,10 @@ fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Uni
         MenuRow(Icons.Filled.CreateNewFolder, "Pridať orb – priečinok", onClick = onAddFolder)
         MenuRow(Icons.Filled.Widgets, "Pridať widget", onClick = onAddWidget)
         MenuRow(Icons.Filled.Edit, "Upraviť rozloženie a widgety", onClick = onEditLayout)
+        val st by Store.settings.collectAsState()
+        MenuRow(Icons.Filled.Workspaces, if (st.rotateOrbs) "Zastaviť otáčanie orbov" else "Spustiť otáčanie orbov") {
+            Store.update { it.copy(rotateOrbs = !it.rotateOrbs) }; onDismiss()
+        }
         MenuRow(Icons.Filled.Apps, "Zoznam aplikácií", onClick = onDrawer)
         MenuRow(Icons.Filled.Settings, "Nastavenia launchera", onClick = onSettings)
     }
@@ -505,140 +515,170 @@ fun SettingsScreen(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val acc = LocalAccent.current
     var confirmReset by remember { mutableStateOf(false) }
-    BackHandler(onBack = onClose)
+    var page by remember { mutableStateOf<String?>(null) }
+    val pageTitle = when (page) {
+        "look" -> "Guľa a animácie"; "layout" -> "Rozloženie a panely"; "clock" -> "Hodiny a počasie"
+        "drawer" -> "Zoznam aplikácií"; "notif" -> "Notifikácie"; "gest" -> "Gestá a zamykanie"
+        "perm" -> "Povolenia"; "backup" -> "Záloha"; "about" -> "Launcher"; else -> "Nastavenia"
+    }
+    BackHandler { if (page != null) page = null else onClose() }
     Box(Modifier.fillMaxSize().background(Color(0xE0020809)).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().background(Color(0xCC051113), RoundedCornerShape(26.dp)).glass(acc, 26.dp)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton("Späť", Icons.AutoMirrored.Filled.ArrowBack, onClick = onClose)
+                GlassButton("Späť", Icons.AutoMirrored.Filled.ArrowBack) { if (page != null) page = null else onClose() }
                 Spacer(Modifier.width(14.dp))
-                T("Nastavenia", 20.sp, H.Text, weight = FontWeight.Light)
+                T(pageTitle, 20.sp, H.Text, weight = FontWeight.Light)
             }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 30.dp)) {
-                Section("Vzhľad")
-                T("Farba témy", 14.sp, H.Text, Modifier.padding(start = 6.dp))
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Accents.forEachIndexed { i, c -> Pill(AccentNames[i], s.accent == i, c) { Store.update { it.copy(accent = i) } } }
-                }
-                Spacer(Modifier.height(14.dp))
-                T("Stredové jadro", 14.sp, H.Text, Modifier.padding(start = 6.dp))
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CoreStyle.entries.forEach { c -> Pill(c.label, s.core == c) { Store.update { it.copy(core = c) } } }
-                }
-                Spacer(Modifier.height(8.dp))
-                Toggle("Samovoľné otáčanie gule", "Guľa orbov sa pomaly otáča aj bez dotyku", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
-                Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcimi impulzmi", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
-                if (s.orbLines) SliderRow("Sila spojníc", s.lineStrength, 0.2f..2f, "${(s.lineStrength * 100).toInt()} %") { v -> Store.update { it.copy(lineStrength = v) } }
-                Toggle("Otáčanie ikon v priečinkoch", "Miniatúry aplikácií krúžia vo vnútri orbu priečinka", s.spinFolderIcons) { v -> Store.update { it.copy(spinFolderIcons = v) } }
-                Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
-                SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
-                SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
-                SliderRow("Rozostup orbov (veľkosť gule)", lay.spread, 0.6f..2.2f, "${(lay.spread * 100).toInt()} %") { v -> Store.editLayout(profile) { it.copy(spread = v) } }
-                T("Platí pre: ${sk.orbit.launcher.data.Profiles.label(profile)}. Každý displej a orientácia má vlastný rozostup. Pri väčšom rozostupe orby zasahujú aj nad panely.",
-                    11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
-                SliderRow("Veľkosť orbov", s.orbScale, 0.6f..1.5f, "${(s.orbScale * 100).toInt()} %") { v -> Store.update { it.copy(orbScale = v) } }
-
-                Section("Rozloženie panelov")
-                MenuRow(Icons.Filled.Edit, "Upraviť veľkosť panelov a widgetov", onClick = onEditLayout)
-                T("Úprava platí pre aktuálny displej a orientáciu: ${sk.orbit.launcher.data.Profiles.label(profile)}.", 11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 2)
-                Toggle("Prichytávať k mriežke", "Pri zmene veľkosti sa rozmery zarovnajú na mriežku", s.snapGrid) { v -> Store.update { it.copy(snapGrid = v) } }
-                if (s.snapGrid) Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(8f, 12f, 16f, 24f, 32f).forEach { g -> Pill("${g.toInt()} dp", s.gridStep == g) { Store.update { it.copy(gridStep = g) } } }
-                }
-
-                Section("Na šírku (rozložený Fold)")
-                Toggle("Horná lišta", "Logo, stavové čipy, hodiny", s.topBar) { v -> Store.update { it.copy(topBar = v) } }
-                Toggle("Ľavý panel „Dnes“", "Hodiny, počasie, batéria, udalosti, naposledy", s.leftPanel) { v -> Store.update { it.copy(leftPanel = v) } }
-                Toggle("Pravý panel", "Poznámka, prehľad, log", s.rightPanel) { v -> Store.update { it.copy(rightPanel = v) } }
-
-                Section("Na výšku")
-                Toggle("Horný widget", "Hodiny, počasie, batéria, najbližšia udalosť", s.topWidget) { v -> Store.update { it.copy(topWidget = v) } }
-
-                Section("Spodné lišty (obe orientácie)")
-                Toggle("Lišta vyhľadávania aplikácií", "Ťuknutím do nej sa otvorí zoznam všetkých aplikácií", s.searchBar) { v -> Store.update { it.copy(searchBar = v) } }
-                Toggle("Lišta posledných aplikácií", null, s.recentBar) { v -> Store.update { it.copy(recentBar = v) } }
-
-                Section("Hodiny a počasie")
-                Toggle("Zobraziť sekundy", null, s.seconds) { v -> Store.update { it.copy(seconds = v) } }
-                Toggle("Počasie", "Open-Meteo, bez účtu", s.weather) { v -> Store.update { it.copy(weather = v) } }
-                if (s.weather) {
-                    var city by remember { mutableStateOf(s.city) }
-                    Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassField(city, { city = it }, "Mesto (prázdne = poloha)", Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        GlassButton("Uložiť", primary = true) {
-                            Store.update { it.copy(city = city.trim()) }
-                            Weather.state.value = null
-                        }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = true).padding(horizontal = 18.dp).padding(bottom = 30.dp)) {
+                when (page) {
+                    null -> {
+                        SettingsCategory(Icons.Filled.Palette, "Guľa a animácie", "Farba, jadro, otáčanie orbov, spojnice, rýchlosť") { page = "look" }
+                        SettingsCategory(Icons.Filled.Dashboard, "Rozloženie a panely", "Veľkosti, mriežka, panely, horný widget, spodné lišty") { page = "layout" }
+                        SettingsCategory(Icons.Filled.WbSunny, "Hodiny a počasie", "Sekundy, počasie, mesto") { page = "clock" }
+                        SettingsCategory(Icons.Filled.Apps, "Zoznam aplikácií", "Štýl, zoradenie, abeceda, skryté aplikácie") { page = "drawer" }
+                        SettingsCategory(Icons.Filled.Notifications, "Notifikácie", "Odznaky a text pri ikonách") { page = "notif" }
+                        SettingsCategory(Icons.Filled.TouchApp, "Gestá a zamykanie", "Dvojité ťuknutie, služba zamknutia") { page = "gest" }
+                        SettingsCategory(Icons.Filled.Security, "Povolenia", "Kalendár") { page = "perm" }
+                        SettingsCategory(Icons.Filled.Save, "Záloha", "Vytvoriť a obnoviť zálohu") { page = "backup" }
+                        SettingsCategory(Icons.Filled.Info, "Launcher", "Predvolený launcher, obnovenie orbov") { page = "about" }
                     }
-                    if (s.city.isBlank() && !Weather.hasLocation(ctx)) {
+                    "look" -> {
+                        Toggle("Otáčanie orbov okolo stredu", "Vypnuté: orby stoja na mieste, stred, galaxia aj animácie bežia ďalej. Prstom sa guľa dá otočiť stále.", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
                         Spacer(Modifier.height(6.dp))
-                        GlassButton("Povoliť polohu pre počasie", modifier = Modifier.padding(horizontal = 6.dp), onClick = onAskLocation)
+                        T("Farba témy", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Accents.forEachIndexed { i, c -> Pill(AccentNames[i], s.accent == i, c) { Store.update { it.copy(accent = i) } } }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        T("Stredové jadro", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CoreStyle.entries.forEach { c -> Pill(c.label, s.core == c) { Store.update { it.copy(core = c) } } }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcimi impulzmi", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
+                        if (s.orbLines) SliderRow("Sila spojníc", s.lineStrength, 0.2f..2f, "${(s.lineStrength * 100).toInt()} %") { v -> Store.update { it.copy(lineStrength = v) } }
+                        Toggle("Otáčanie ikon v priečinkoch", "Miniatúry aplikácií krúžia vo vnútri orbu priečinka", s.spinFolderIcons) { v -> Store.update { it.copy(spinFolderIcons = v) } }
+                        Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
+                        SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
+                        SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
+                        SliderRow("Rozostup orbov (veľkosť gule)", lay.spread, 0.6f..2.2f, "${(lay.spread * 100).toInt()} %") { v -> Store.editLayout(profile) { it.copy(spread = v) } }
+                        T("Platí pre: ${sk.orbit.launcher.data.Profiles.label(profile)}. Každý displej a orientácia má vlastný rozostup. Pri väčšom rozostupe orby zasahujú aj nad panely.",
+                            11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
+                        SliderRow("Veľkosť orbov", s.orbScale, 0.6f..1.5f, "${(s.orbScale * 100).toInt()} %") { v -> Store.update { it.copy(orbScale = v) } }
+
                     }
-                    if (werr != null) T(werr ?: "", 11.sp, H.Orange, Modifier.padding(6.dp))
-                }
+                    "layout" -> {
+                        Section("Rozloženie panelov")
+                        MenuRow(Icons.Filled.Edit, "Upraviť veľkosť panelov a widgetov", onClick = onEditLayout)
+                        T("Úprava platí pre aktuálny displej a orientáciu: ${sk.orbit.launcher.data.Profiles.label(profile)}.", 11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 2)
+                        Toggle("Prichytávať k mriežke", "Pri zmene veľkosti sa rozmery zarovnajú na mriežku", s.snapGrid) { v -> Store.update { it.copy(snapGrid = v) } }
+                        if (s.snapGrid) Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(8f, 12f, 16f, 24f, 32f).forEach { g -> Pill("${g.toInt()} dp", s.gridStep == g) { Store.update { it.copy(gridStep = g) } } }
+                        }
 
-                Section("Zoznam aplikácií")
-                T("Štýl", 14.sp, H.Text, Modifier.padding(start = 6.dp))
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sk.orbit.launcher.data.DrawerStyle.entries.forEach { v -> Pill(v.label, s.drawerStyle == v) { Store.update { it.copy(drawerStyle = v) } } }
-                }
-                Spacer(Modifier.height(10.dp))
-                T("Zoradiť", 14.sp, H.Text, Modifier.padding(start = 6.dp))
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sk.orbit.launcher.data.DrawerSort.entries.forEach { v -> Pill(v.label, s.drawerSort == v) { Store.update { it.copy(drawerSort = v) } } }
-                }
-                Spacer(Modifier.height(6.dp))
-                Toggle("Naposledy použité hore", null, s.drawerRecent) { v -> Store.update { it.copy(drawerRecent = v) } }
-                Toggle("Aplikácie pracovného profilu", null, s.showWork) { v -> Store.update { it.copy(showWork = v) } }
-                Toggle("Abecedný posuvník", "S vlnou písmen; ovládať sa dá aj z ľavého okraja", s.alphabet) { v -> Store.update { it.copy(alphabet = v) } }
-                Toggle("Hneď zobraziť klávesnicu", null, s.autoKeyboard) { v -> Store.update { it.copy(autoKeyboard = v) } }
-                SliderRow("Veľkosť ikon", s.drawerIconSize, 28f..64f, "${s.drawerIconSize.toInt()} dp") { v -> Store.update { it.copy(drawerIconSize = Math.round(v).toFloat()) } }
-                MenuRow(Icons.Filled.VisibilityOff, "Skryté aplikácie (${s.hidden.size})") { showHidden = true }
+                        Section("Na šírku (rozložený Fold)")
+                        Toggle("Horná lišta", "Logo, stavové čipy, hodiny", s.topBar) { v -> Store.update { it.copy(topBar = v) } }
+                        Toggle("Ľavý panel „Dnes“", "Hodiny, počasie, batéria, udalosti, naposledy", s.leftPanel) { v -> Store.update { it.copy(leftPanel = v) } }
+                        Toggle("Pravý panel", "Poznámka, prehľad, log", s.rightPanel) { v -> Store.update { it.copy(rightPanel = v) } }
 
-                Section("Notifikácie pri ikonách")
-                val nOn = sk.orbit.launcher.data.Badges.enabled(ctx)
-                MenuRow(Icons.Filled.Settings, if (nOn) "Prístup k notifikáciám: povolený" else "Povoliť prístup k notifikáciám") {
-                    sk.orbit.launcher.data.Badges.openAccess(ctx)
-                }
-                Toggle("Odznaky s počtom", "Na orboch, priečinkoch, v zozname a lište", s.badges) { v -> Store.update { it.copy(badges = v) } }
-                Toggle("Krátky text notifikácie", "Pod orbom, v priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
+                        Section("Na výšku")
+                        Toggle("Horný widget", "Hodiny, počasie, batéria, najbližšia udalosť", s.topWidget) { v -> Store.update { it.copy(topWidget = v) } }
 
-                Section("Gestá")
-                Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
-                if (s.doubleTapLock) {
-                    MenuRow(Icons.Filled.Settings,
-                        if (sk.orbit.launcher.data.Lock.serviceOn) "Služba zamknutia (Dostupnosť): zapnutá" else "Zapnúť službu zamknutia – biometria ostane") {
-                        sk.orbit.launcher.data.Lock.openAccessibility(ctx)
+                        Section("Spodné lišty (obe orientácie)")
+                        Toggle("Lišta vyhľadávania aplikácií", "Ťuknutím do nej sa otvorí zoznam všetkých aplikácií", s.searchBar) { v -> Store.update { it.copy(searchBar = v) } }
+                        Toggle("Lišta posledných aplikácií", null, s.recentBar) { v -> Store.update { it.copy(recentBar = v) } }
+
                     }
-                    MenuRow(Icons.Filled.Settings,
-                        if (sk.orbit.launcher.data.Lock.enabled(ctx)) "Záložné zamykanie (správca zariadenia): povolené" else "Záložné zamykanie cez správcu zariadenia") {
-                        sk.orbit.launcher.data.Lock.requestAdmin(ctx)
+                    "clock" -> {
+                        Toggle("Zobraziť sekundy", null, s.seconds) { v -> Store.update { it.copy(seconds = v) } }
+                        Toggle("Počasie", "Open-Meteo, bez účtu", s.weather) { v -> Store.update { it.copy(weather = v) } }
+                        if (s.weather) {
+                            var city by remember { mutableStateOf(s.city) }
+                            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                GlassField(city, { city = it }, "Mesto (prázdne = poloha)", Modifier.weight(1f))
+                                Spacer(Modifier.width(8.dp))
+                                GlassButton("Uložiť", primary = true) {
+                                    Store.update { it.copy(city = city.trim()) }
+                                    Weather.state.value = null
+                                }
+                            }
+                            if (s.city.isBlank() && !Weather.hasLocation(ctx)) {
+                                Spacer(Modifier.height(6.dp))
+                                GlassButton("Povoliť polohu pre počasie", modifier = Modifier.padding(horizontal = 6.dp), onClick = onAskLocation)
+                            }
+                            if (werr != null) T(werr ?: "", 11.sp, H.Orange, Modifier.padding(6.dp))
+                        }
+
                     }
-                    T("Služba Dostupnosti zamyká ako tlačidlo – odtlačok a tvár potom fungujú. Správca zariadenia sa použije, len keď služba nie je zapnutá, a po ňom systém pýta PIN.",
-                        11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
+                    "drawer" -> {
+                        T("Štýl", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            sk.orbit.launcher.data.DrawerStyle.entries.forEach { v -> Pill(v.label, s.drawerStyle == v) { Store.update { it.copy(drawerStyle = v) } } }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        T("Zoradiť", 14.sp, H.Text, Modifier.padding(start = 6.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.padding(horizontal = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            sk.orbit.launcher.data.DrawerSort.entries.forEach { v -> Pill(v.label, s.drawerSort == v) { Store.update { it.copy(drawerSort = v) } } }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Toggle("Naposledy použité hore", null, s.drawerRecent) { v -> Store.update { it.copy(drawerRecent = v) } }
+                        Toggle("Aplikácie pracovného profilu", null, s.showWork) { v -> Store.update { it.copy(showWork = v) } }
+                        Toggle("Abecedný posuvník", "S vlnou písmen; ovládať sa dá aj z ľavého okraja", s.alphabet) { v -> Store.update { it.copy(alphabet = v) } }
+                        Toggle("Hneď zobraziť klávesnicu", null, s.autoKeyboard) { v -> Store.update { it.copy(autoKeyboard = v) } }
+                        SliderRow("Veľkosť ikon", s.drawerIconSize, 28f..64f, "${s.drawerIconSize.toInt()} dp") { v -> Store.update { it.copy(drawerIconSize = Math.round(v).toFloat()) } }
+                        MenuRow(Icons.Filled.VisibilityOff, "Skryté aplikácie (${s.hidden.size})") { showHidden = true }
+
+                    }
+                    "notif" -> {
+                        val nOn = sk.orbit.launcher.data.Badges.enabled(ctx)
+                        MenuRow(Icons.Filled.Settings, if (nOn) "Prístup k notifikáciám: povolený" else "Povoliť prístup k notifikáciám") {
+                            sk.orbit.launcher.data.Badges.openAccess(ctx)
+                        }
+                        Toggle("Odznaky s počtom", "Na orboch, priečinkoch, v zozname a lište", s.badges) { v -> Store.update { it.copy(badges = v) } }
+                        Toggle("Krátky text notifikácie", "Pod orbom, v priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
+
+                    }
+                    "gest" -> {
+                        Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
+                        if (s.doubleTapLock) {
+                            MenuRow(Icons.Filled.Settings,
+                                if (sk.orbit.launcher.data.Lock.serviceOn) "Služba zamknutia (Dostupnosť): zapnutá" else "Zapnúť službu zamknutia – biometria ostane") {
+                                sk.orbit.launcher.data.Lock.openAccessibility(ctx)
+                            }
+                            MenuRow(Icons.Filled.Settings,
+                                if (sk.orbit.launcher.data.Lock.enabled(ctx)) "Záložné zamykanie (správca zariadenia): povolené" else "Záložné zamykanie cez správcu zariadenia") {
+                                sk.orbit.launcher.data.Lock.requestAdmin(ctx)
+                            }
+                            T("Služba Dostupnosti zamyká ako tlačidlo – odtlačok a tvár potom fungujú. Správca zariadenia sa použije, len keď služba nie je zapnutá, a po ňom systém pýta PIN.",
+                                11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
+                        }
+
+                    }
+                    "perm" -> {
+                        Toggle("Kalendár", "Udalosti v paneli a widgete", Agenda.hasPermission(ctx)) { onAskCalendar() }
+
+                    }
+                    "backup" -> {
+                        MenuRow(Icons.Filled.Save, "Vytvoriť zálohu launchera a nastavení") {
+                            backupL.launch("orbit-zaloha-" + java.time.LocalDate.now() + ".json")
+                        }
+                        MenuRow(Icons.Filled.Restore, "Obnoviť zo zálohy") { restoreL.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                        T("Záloha obsahuje orby, priečinky, poradie aplikácií, rozloženie panelov pre každý displej, všetky nastavenia, premenovania, skryté aplikácie aj poznámku.",
+                            11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
+
+                    }
+                    "about" -> {
+                        MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
+                        MenuRow(Icons.Filled.Workspaces, "Obnoviť orby podľa Fold Launchera", danger = true) { confirmReset = true }
+                        Spacer(Modifier.height(10.dp))
+                        T("Orbit Launcher · ťahaj prstom = otáčanie gule orbov · podrž prázdne miesto = pridať orb · podrž orb = menu · ťukni na jadro = hlasový asistent · ťukni do vyhľadávania = všetky aplikácie",
+                            11.sp, H.Faint, Modifier.padding(6.dp), lines = 4)
+                    }
                 }
-
-                Section("Povolenia")
-                Toggle("Kalendár", "Udalosti v paneli a widgete", Agenda.hasPermission(ctx)) { onAskCalendar() }
-
-                Section("Záloha")
-                MenuRow(Icons.Filled.Save, "Vytvoriť zálohu launchera a nastavení") {
-                    backupL.launch("orbit-zaloha-" + java.time.LocalDate.now() + ".json")
-                }
-                MenuRow(Icons.Filled.Restore, "Obnoviť zo zálohy") { restoreL.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-                T("Záloha obsahuje orby, priečinky, poradie aplikácií, rozloženie panelov pre každý displej, všetky nastavenia, premenovania, skryté aplikácie aj poznámku.",
-                    11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
-
-                Section("Launcher")
-                MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
-                MenuRow(Icons.Filled.Workspaces, "Obnoviť orby podľa Fold Launchera", danger = true) { confirmReset = true }
-                Spacer(Modifier.height(10.dp))
-                T("Orbit Launcher · ťahaj prstom = otáčanie gule orbov · podrž prázdne miesto = pridať orb · podrž orb = menu · ťukni na jadro = hlasový asistent · ťukni do vyhľadávania = všetky aplikácie",
-                    11.sp, H.Faint, Modifier.padding(6.dp), lines = 4)
             }
         }
     }
@@ -649,6 +689,28 @@ fun SettingsScreen(
             GlassButton("Zrušiť", modifier = Modifier.weight(1f)) { confirmReset = false }
             GlassButton("Obnoviť", primary = true, modifier = Modifier.weight(1f)) { confirmReset = false; onResetOrbs() }
         }
+    }
+}
+
+/** Riadok hlavného menu nastavení – ťuknutím sa otvorí daná časť. */
+@Composable
+private fun SettingsCategory(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    val acc = LocalAccent.current
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x22103236))
+            .border(1.dp, acc.copy(alpha = 0.14f), RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(acc.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = acc, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            T(title, 15.sp, H.Text, weight = FontWeight.Medium)
+            T(sub, 11.sp, H.Dim)
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = H.Dim, modifier = Modifier.size(18.dp))
     }
 }
 
