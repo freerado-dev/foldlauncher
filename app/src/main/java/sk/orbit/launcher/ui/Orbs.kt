@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
@@ -407,16 +408,31 @@ fun OrbitArea(
             val pr = if (pressed.intValue == i) press.value else 0f
             val rr = r * (1f - 0.08f * pr)
             val fade = 0.3f + 0.7f * f
-            // spojnica z jadra
-            if (s.orbLines && f > 0.4f) {
+            // spojnica z jadra – žiariaci lúč s putujúcimi impulzmi (sila nastaviteľná)
+            val ls = s.lineStrength
+            if (s.orbLines && ls > 0f) {
                 val dir = p - c
                 val len = dir.getDistance().coerceAtLeast(1f)
-                val from = c + dir * (coreR * 0.95f / len)
-                val to = p - dir * (rr * 1.05f / len)
+                val from = c + dir * (coreR * 0.55f / len)
+                val to = p - dir * (rr * 1.02f / len)
                 if ((to - from).getDistance() > 4f * dp) {
-                    drawLine(Brush.linearGradient(listOf(col.copy(alpha = 0.02f), col.copy(alpha = 0.22f * f)), from, to), from, to, 0.8f * dp)
-                    val q = (t * 0.22f + i * 0.137f) % 1f
-                    drawCircle(col.copy(alpha = 0.8f * (1f - q) * f), 1.8f * dp, from + (to - from) * q)
+                    val a = (0.35f + 0.65f * f) * ls
+                    // opar pod lúčom
+                    drawLine(Brush.linearGradient(listOf(col.copy(alpha = (0.10f * a).coerceAtMost(1f)), col.copy(alpha = (0.22f * a).coerceAtMost(1f))), from, to),
+                        from, to, 6f * dp * (0.6f + 0.4f * f), StrokeCap.Round)
+                    // jadro lúča
+                    drawLine(Brush.linearGradient(listOf(Color.White.copy(alpha = (0.35f * a).coerceAtMost(1f)), col.copy(alpha = (0.6f * a).coerceAtMost(1f))), from, to),
+                        from, to, 1.6f * dp * (0.6f + 0.4f * f), StrokeCap.Round)
+                    // dva impulzy smerom k orbu
+                    for (k in 0..1) {
+                        val q = (t * 0.28f + i * 0.137f + k * 0.5f) % 1f
+                        val pt = from + (to - from) * q
+                        val pa = ((1f - q) * 0.4f + 0.6f) * a
+                        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = (0.6f * pa).coerceAtMost(1f)), Color.Transparent), pt, 7f * dp), 7f * dp, pt)
+                        drawCircle(Color.White.copy(alpha = (0.9f * pa).coerceAtMost(1f)), 2f * dp, pt)
+                    }
+                    // svetelný bod pri orbe
+                    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = (0.7f * a).coerceAtMost(1f)), Color.Transparent), to, 6f * dp), 6f * dp, to)
                 }
             }
             drawOrbShell(p, rr, col.copy(alpha = col.alpha * fade), style, t + i * 3.1f, o.folder, pr)

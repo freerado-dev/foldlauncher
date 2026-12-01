@@ -81,6 +81,7 @@ data class Settings(
     val presetV: Int = 0,
     val spinFolderIcons: Boolean = true,
     val doubleTapLock: Boolean = true,
+    val lineStrength: Float = 1f,
     val clockApp: String = "",
     val weatherApp: String = "",
     val badges: Boolean = true,
@@ -298,7 +299,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("lineStrength", s.lineStrength.toDouble()).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -346,6 +347,7 @@ object Store {
             presetV = j.optInt("presetV", 0),
             spinFolderIcons = j.optBoolean("spinFolderIcons", true),
             doubleTapLock = j.optBoolean("doubleTapLock", true),
+            lineStrength = j.optDouble("lineStrength", 1.0).toFloat(),
             clockApp = j.optString("clockApp", ""),
             weatherApp = j.optString("weatherApp", ""),
             badges = j.optBoolean("badges", d.badges),
