@@ -451,12 +451,17 @@ private fun Hint(key: String, text: String) {
 
 /** Úzky widget hore: hodiny, dátum, počasie, batéria a najbližšia udalosť. */
 @Composable
-fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onSettings: () -> Unit, onAskCalendar: () -> Unit, onHold: () -> Unit) {
+fun PortraitTop(
+    s: Settings, d: PanelData, time: FloatState, modifier: Modifier, onSettings: () -> Unit, onAskCalendar: () -> Unit,
+    fixedHeight: Boolean = false, onHold: () -> Unit,
+) {
     val acc = LocalAccent.current
     val ctx = LocalContext.current
     BoxWithConstraints(modifier.holdFor(onHold, { Sys.expandNotifications(ctx) }).glass(acc, strength = s.panelAlpha)) {
         // rozloženie sa prispôsobí šírke widgetu – aj úzky widget ukáže hodiny, počasie a prvú udalosť
         val w = maxWidth
+        // pri zväčšenej výške widgetu sa zmestí viac udalostí pod sebou
+        val rows = if (fixedHeight) (((maxHeight - 112.dp) / 34.dp).toInt() + 1).coerceIn(1, 5) else 1
         val compact = w < 400.dp
         val tiny = w < 300.dp
         val hp = if (compact) 12.dp else 16.dp
@@ -470,14 +475,17 @@ fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier,
                     T(cap(fmt(d.now, if (compact) DateTimeFormatter.ofPattern("EEE d. MMMM", SK) else DATE)), 11.sp, H.Dim)
                 }
                 if (s.weather && s.ptWeather) {
-                    if (compact) Column(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    // teplota pred ikonou počasia, väčším písmom
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        WeatherView(d.weather, time, if (tiny) 30.dp else 34.dp, showText = false)
-                        T(d.weather?.let { "${it.temp}°" } ?: "–°", 13.sp, H.Text)
-                    } else Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { Sys.openWeather(ctx) }.padding(4.dp)) {
-                        WeatherView(d.weather, time, 40.dp)
+                        Column(horizontalAlignment = Alignment.End) {
+                            T(d.weather?.let { "${it.temp}°" } ?: "–°", if (tiny) 22.sp else if (compact) 26.sp else 30.sp, H.Text, weight = FontWeight.Light)
+                            if (!compact && d.weather != null) T(skyText(d.weather.code), 10.sp, H.Dim)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        WeatherView(d.weather, time, if (tiny) 30.dp else if (compact) 34.dp else 40.dp, showText = false)
                     }
                 }
                 if (!compact) {
@@ -497,16 +505,27 @@ fun PortraitTop(s: Settings, d: PanelData, time: FloatState, modifier: Modifier,
             if (s.ptChips && (e != null || alarm != null || !Agenda.hasPermission(ctx))) Spacer(Modifier.height(6.dp))
             if (s.ptChips) {
                 if (compact) {
-                    // úzky widget: jedna udalosť cez celú šírku (text sa skráti), budík len ak nie je udalosť
-                    when {
-                        !Agenda.hasPermission(ctx) -> Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
-                        e != null -> WideChip("${eventLead(e)}  ${e.title}", Icons.Filled.Event) { Agenda.open(ctx, e) }
-                        alarmText != null -> WideChip(alarmText, Icons.Filled.Alarm) { Sys.openAlarm(ctx, d.stats.alarmIntent) }
+                    // úzky widget: udalosti cez celú šírku pod sebou (podľa výšky widgetu), budík ak ostane miesto
+                    if (!Agenda.hasPermission(ctx)) Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
+                    else {
+                        val evs = d.events.take(rows)
+                        evs.forEachIndexed { i, ev ->
+                            if (i > 0) Spacer(Modifier.height(5.dp))
+                            WideChip("${eventLead(ev)}  ${ev.title}", Icons.Filled.Event) { Agenda.open(ctx, ev) }
+                        }
+                        if (alarmText != null && evs.size < rows) {
+                            if (evs.isNotEmpty()) Spacer(Modifier.height(5.dp))
+                            WideChip(alarmText, Icons.Filled.Alarm) { Sys.openAlarm(ctx, d.stats.alarmIntent) }
+                        }
                     }
                 } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     if (!Agenda.hasPermission(ctx)) Chip("Povoliť kalendár", Icons.Filled.CalendarMonth, onClick = onAskCalendar)
                     if (e != null) Chip("${eventLead(e)}  ${e.title}", Icons.Filled.Event, dot = null) { Agenda.open(ctx, e) }
                     if (alarmText != null) Chip(alarmText, Icons.Filled.Alarm) { Sys.openAlarm(ctx, d.stats.alarmIntent) }
+                }
+                if (!compact && rows > 1) d.events.drop(1).take(rows - 1).forEach { ev ->
+                    Spacer(Modifier.height(5.dp))
+                    WideChip("${eventLead(ev)}  ${ev.title}", Icons.Filled.Event) { Agenda.open(ctx, ev) }
                 }
             }
         }

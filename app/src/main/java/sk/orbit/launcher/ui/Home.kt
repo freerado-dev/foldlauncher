@@ -365,7 +365,7 @@ fun OrbitRoot() {
                                     xDp = lay.topX, movable = true, minW = 160f, minH = 60f,
                                     onCommit = { w, h, x -> Store.editLayout(profile) { it.copy(topW = w, topH = h, topX = x) } }) {
                                     PortraitTop(s, data, time, if (lay.topH > 0f) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
-                                        { ov = Ov.Settings }, askCalendar) { hold(PanelKind.PORTRAIT_TOP) }
+                                        { ov = Ov.Settings }, askCalendar, fixedHeight = lay.topH > 0f) { hold(PanelKind.PORTRAIT_TOP) }
                                 }
                             }
                             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) { bars() }
