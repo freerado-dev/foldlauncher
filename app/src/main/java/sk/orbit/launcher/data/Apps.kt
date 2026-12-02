@@ -166,8 +166,8 @@ object Apps {
     const val ACT = "act:"
     const val VOICE = "voice:"
     const val GOOGLE = "com.google.android.googlequicksearchbox"
-    /** Predvolené: ako vo Fold Launcheri – Gemini hneď počúva (ako podržanie tlačidla vypnutia). */
-    const val DEFAULT_CORE = VOICE + "android.speech.action.VOICE_SEARCH_HANDS_FREE|" + GOOGLE
+    /** Predvolené: panel Gemini „Ask Gemini“ (hands-free spúšťanie Google zrušil). */
+    const val DEFAULT_CORE = VOICE + "android.intent.action.ASSIST|" + GOOGLE
 
     /** Hlasoví asistenti – rovnaký zoznam ako vo Fold Launcheri (Gemini, Google, Bixby…). */
     fun voiceTargets(c: Context): List<Extra> {
