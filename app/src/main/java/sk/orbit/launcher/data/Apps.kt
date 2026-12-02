@@ -297,13 +297,48 @@ object Sys {
         }
     }
 
+    /** Predvolený digitálny asistent systému (Gemini / Google / Bixby – podľa nastavenia telefónu). */
     fun voice(ctx: Context) {
+        val google = "com.google.android.googlequicksearchbox"
         val tries = listOf(
-            Intent("android.speech.action.VOICE_SEARCH_HANDS_FREE").setPackage("com.google.android.googlequicksearchbox"),
-            Intent(Intent.ACTION_VOICE_COMMAND),
+            Intent("android.intent.action.VOICE_ASSIST"),
             Intent(Intent.ACTION_ASSIST),
+            Intent(Intent.ACTION_VOICE_COMMAND),
+            Intent("android.speech.action.VOICE_SEARCH_HANDS_FREE").setPackage(google),
+            Intent("android.speech.action.WEB_SEARCH").setPackage(google),
         )
-        for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        if (!launchFirst(ctx, tries)) Toast.makeText(ctx, "Hlasový asistent nie je dostupný", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Google hlasové vyhľadávanie (pôvodné správanie). */
+    fun googleVoice(ctx: Context) {
+        val google = "com.google.android.googlequicksearchbox"
+        val tries = listOf(
+            Intent("android.speech.action.VOICE_SEARCH_HANDS_FREE").setPackage(google),
+            Intent("android.speech.action.WEB_SEARCH").setPackage(google),
+            Intent(Intent.ACTION_VOICE_COMMAND),
+        )
+        if (!launchFirst(ctx, tries)) voice(ctx)
+    }
+
+    /** Ťuknutie na stred gule: podľa nastavenia asistent, Google hlas alebo zvolená aplikácia. */
+    fun core(ctx: Context) {
+        when (val a = Store.settings.value.coreAction) {
+            "", "assist" -> voice(ctx)
+            "google" -> googleVoice(ctx)
+            else -> if (!Apps.launchKey(ctx, a)) voice(ctx)
+        }
+    }
+
+    /** Spustí prvý intent, ktorý v telefóne niečo naozaj otvorí. */
+    private fun launchFirst(ctx: Context, tries: List<Intent>): Boolean {
+        val pm = ctx.packageManager
+        for (i in tries) {
+            val ok = i.resolveActivity(pm) != null || i.`package` != null
+            if (!ok) continue
+            if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return true
+        }
+        return false
     }
 
     fun webSearch(ctx: Context, q: String) {

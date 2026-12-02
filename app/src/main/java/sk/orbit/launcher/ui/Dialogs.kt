@@ -525,6 +525,7 @@ fun SettingsScreen(
     val acc = LocalAccent.current
     var confirmReset by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf<String?>(null) }
+    var pickCore by remember { mutableStateOf(false) }
     val pageTitle = when (page) {
         "look" -> "Guľa a animácie"; "layout" -> "Rozloženie a panely"; "clock" -> "Hodiny a počasie"
         "drawer" -> "Zoznam aplikácií"; "notif" -> "Notifikácie"; "gest" -> "Gestá a zamykanie"
@@ -660,6 +661,13 @@ fun SettingsScreen(
 
                     }
                     "gest" -> {
+                        T("Ťuknutie na stred gule otvorí", 14.sp, H.Text, Modifier.padding(start = 6.dp, top = 6.dp))
+                        Row(Modifier.padding(horizontal = 6.dp, vertical = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill("Asistent telefónu", s.coreAction == "assist" || s.coreAction.isBlank()) { Store.update { it.copy(coreAction = "assist") } }
+                            Pill("Google hlas", s.coreAction == "google") { Store.update { it.copy(coreAction = "google") } }
+                            val appSel = s.coreAction != "assist" && s.coreAction != "google" && s.coreAction.isNotBlank()
+                            Pill(if (appSel) (Apps.find(s.coreAction)?.label ?: "Aplikácia") else "Vybrať aplikáciu…", appSel) { pickCore = true }
+                        }
                         Toggle("Potiahnutie nadol otvorí notifikácie", "Ťah nadol na prázdnom mieste mimo gule", s.pullDownNotif) { v -> Store.update { it.copy(pullDownNotif = v) } }
                         Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
                         if (s.doubleTapLock) {
@@ -701,6 +709,10 @@ fun SettingsScreen(
         }
     }
     if (showHidden) HiddenAppsDialog { showHidden = false }
+    if (pickCore) AppPicker("Aplikácia pre stred gule", false, emptyList(), { pickCore = false }) { keys ->
+        keys.firstOrNull()?.let { k -> Store.update { it.copy(coreAction = k) } }
+        pickCore = false
+    }
     if (confirmReset) HoloDialog({ confirmReset = false }, 380.dp) {
         DialogTitle("Obnoviť orby?", "Orby sa nahradia priečinkami Ai grafika, Smart home, Práca, Financie, Socky a aplikáciami Galéria, Fotoaparát, Brave, Telefón.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -304,7 +304,7 @@ fun OrbitRoot() {
                             m, orbs, folder, s, time, galaxy, editMode, profile, lay,
                             onOrb = { o -> if (o.folder) folderId = o.id else launch(o.app) },
                             onOrbLong = { o -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) },
-                            onCore = { Sys.voice(ctx) },
+                            onCore = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); Sys.core(ctx) },
                             onEmptyLong = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.HomeMenu },
                             onEmptyDoubleTap = { if (s.doubleTapLock) sk.orbit.launcher.data.Lock.lock(ctx) },
                             onPullDown = { Sys.expandNotifications(ctx) },
