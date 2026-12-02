@@ -164,8 +164,57 @@ object Apps {
     }
 
     const val ACT = "act:"
+    const val VOICE = "voice:"
+    const val GOOGLE = "com.google.android.googlequicksearchbox"
+    /** Predvolené: ako vo Fold Launcheri – Gemini hneď počúva (ako podržanie tlačidla vypnutia). */
+    const val DEFAULT_CORE = VOICE + "android.speech.action.VOICE_SEARCH_HANDS_FREE|" + GOOGLE
+
+    /** Hlasoví asistenti – rovnaký zoznam ako vo Fold Launcheri (Gemini, Google, Bixby…). */
+    fun voiceTargets(c: Context): List<Extra> {
+        val pm = c.packageManager
+        val out = LinkedHashMap<String, Extra>()
+        val gIcon = runCatching { pm.getApplicationIcon(GOOGLE).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+        if (gIcon != null) {
+            listOf(
+                "android.speech.action.VOICE_SEARCH_HANDS_FREE" to "Gemini – hneď počúvať (ako tlačidlo vypnutia)",
+                "android.intent.action.VOICE_ASSIST" to "Gemini – hlasový povel",
+                Intent.ACTION_VOICE_COMMAND to "Gemini – hlasový príkaz",
+                "android.speech.action.WEB_SEARCH" to "Google – hlasové vyhľadávanie",
+                Intent.ACTION_ASSIST to "Gemini – panel asistenta",
+            ).forEach { (action, label) ->
+                val i = Intent(action).setPackage(GOOGLE)
+                if (runCatching { pm.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).isNotEmpty() }.getOrDefault(false)) {
+                    val key = VOICE + action + "|" + GOOGLE
+                    out[key] = Extra(key, label, gIcon)
+                }
+            }
+        }
+        val actions = listOf(
+            Intent.ACTION_VOICE_COMMAND to "hlasový príkaz",
+            Intent.ACTION_ASSIST to "asistent",
+            "android.speech.action.VOICE_SEARCH_HANDS_FREE" to "hlasové vyhľadávanie",
+            "android.intent.action.VOICE_ASSIST" to "hlasový povel",
+        )
+        for ((action, what) in actions) {
+            val list = runCatching { pm.queryIntentActivities(Intent(action), android.content.pm.PackageManager.MATCH_ALL) }.getOrDefault(emptyList())
+            for (ri in list) {
+                val ai = ri.activityInfo ?: continue
+                if (ai.packageName == c.packageName || !ai.exported || ai.packageName == GOOGLE) continue
+                val cn = ComponentName(ai.packageName, ai.name)
+                val key = VOICE + action + "|" + cn.flattenToString()
+                if (out.containsKey(key)) continue
+                val appLabel = runCatching { pm.getApplicationLabel(ai.applicationInfo).toString() }.getOrDefault(ai.packageName)
+                out[key] = Extra(key, "$appLabel – $what", runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull())
+            }
+        }
+        return out.values.toList()
+    }
 
     fun labelForKey(c: Context, key: String): String? {
+        if (key.startsWith(VOICE)) return voiceTargets(c).firstOrNull { it.key == key }?.label
+            ?: key.substringAfter("|").substringBefore('/').let { p ->
+                runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull()
+            }
         if (key.startsWith(ACT)) {
             val cn = ComponentName.unflattenFromString(key.removePrefix(ACT)) ?: return null
             return runCatching { c.packageManager.getActivityInfo(cn, 0).loadLabel(c.packageManager).toString() }.getOrNull()
@@ -175,6 +224,14 @@ object Apps {
 
     /** Spustí bežnú aplikáciu aj skrytú aktivitu („act:balík/trieda“). */
     fun launchKey(c: Context, key: String): Boolean {
+        if (key.startsWith(VOICE)) {
+            val action = key.removePrefix(VOICE).substringBefore("|")
+            val target = key.substringAfter("|")
+            val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val cn = if (target.contains('/')) ComponentName.unflattenFromString(target) else null
+            if (cn != null) i.component = cn else i.setPackage(target)
+            return runCatching { c.startActivity(i) }.isSuccess
+        }
         if (key.startsWith(ACT)) {
             val cn = ComponentName.unflattenFromString(key.removePrefix(ACT)) ?: return false
             return runCatching { c.startActivity(Intent(Intent.ACTION_MAIN).setComponent(cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
@@ -324,8 +381,8 @@ object Sys {
     /** Ťuknutie na stred gule: podľa nastavenia asistent, Google hlas alebo zvolená aplikácia. */
     fun core(ctx: Context) {
         when (val a = Store.settings.value.coreAction) {
-            "", "assist" -> voice(ctx)
-            "google" -> googleVoice(ctx)
+            "assist" -> voice(ctx)
+            "google", "" -> if (!Apps.launchKey(ctx, Apps.DEFAULT_CORE)) voice(ctx)
             else -> if (!Apps.launchKey(ctx, a)) voice(ctx)
         }
     }

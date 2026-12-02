@@ -661,13 +661,7 @@ fun SettingsScreen(
 
                     }
                     "gest" -> {
-                        T("Ťuknutie na stred gule otvorí", 14.sp, H.Text, Modifier.padding(start = 6.dp, top = 6.dp))
-                        Row(Modifier.padding(horizontal = 6.dp, vertical = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Pill("Asistent telefónu", s.coreAction == "assist" || s.coreAction.isBlank()) { Store.update { it.copy(coreAction = "assist") } }
-                            Pill("Google hlas", s.coreAction == "google") { Store.update { it.copy(coreAction = "google") } }
-                            val appSel = s.coreAction != "assist" && s.coreAction != "google" && s.coreAction.isNotBlank()
-                            Pill(if (appSel) (Apps.find(s.coreAction)?.label ?: "Aplikácia") else "Vybrať aplikáciu…", appSel) { pickCore = true }
-                        }
+                        CoreActionRow(s.coreAction) { pickCore = true }
                         Toggle("Potiahnutie nadol otvorí notifikácie", "Ťah nadol na prázdnom mieste mimo gule", s.pullDownNotif) { v -> Store.update { it.copy(pullDownNotif = v) } }
                         Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
                         if (s.doubleTapLock) {
@@ -709,15 +703,64 @@ fun SettingsScreen(
         }
     }
     if (showHidden) HiddenAppsDialog { showHidden = false }
-    if (pickCore) AppPicker("Aplikácia pre stred gule", false, emptyList(), { pickCore = false }) { keys ->
-        keys.firstOrNull()?.let { k -> Store.update { it.copy(coreAction = k) } }
-        pickCore = false
-    }
+    if (pickCore) CorePicker { pickCore = false }
     if (confirmReset) HoloDialog({ confirmReset = false }, 380.dp) {
         DialogTitle("Obnoviť orby?", "Orby sa nahradia priečinkami Ai grafika, Smart home, Práca, Financie, Socky a aplikáciami Galéria, Fotoaparát, Brave, Telefón.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassButton("Zrušiť", modifier = Modifier.weight(1f)) { confirmReset = false }
             GlassButton("Obnoviť", primary = true, modifier = Modifier.weight(1f)) { confirmReset = false; onResetOrbs() }
+        }
+    }
+}
+
+/** Čo sa otvorí ťuknutím na stred gule (a mikrofónom v lište). */
+@Composable
+private fun CoreActionRow(key: String, onPick: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val label = remember(key) { sk.orbit.launcher.data.Apps.labelForKey(ctx, key.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE }) ?: "Asistent" }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            T("Ťuknutie na stred gule a mikrofón", 14.sp, H.Text)
+            T(label, 12.sp, H.Dim)
+        }
+        GlassButton("Zmeniť", onClick = onPick)
+    }
+}
+
+/** Výber asistenta – rovnaké možnosti ako vo Fold Launcheri, plus ľubovoľná aplikácia. */
+@Composable
+private fun CorePicker(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val st by Store.settings.collectAsState()
+    val targets = remember { sk.orbit.launcher.data.Apps.voiceTargets(ctx) }
+    var apps by remember { mutableStateOf(false) }
+    val cur = st.coreAction.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE }
+    if (apps) {
+        AppPicker("Aplikácia pre stred gule", false, emptyList(), { apps = false }) { keys ->
+            keys.firstOrNull()?.let { k -> Store.update { it.copy(coreAction = k) } }
+            onDismiss()
+        }
+        return
+    }
+    HoloDialog(onDismiss, 460.dp) {
+        DialogTitle("Ťuknutie na stred gule", "Vyber, čo sa má otvoriť – vyskúšaj, ktorá možnosť ti vyhovuje")
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            targets.forEach { e ->
+                val on = e.key == cur
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(if (on) LocalAccent.current.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable { Store.update { it.copy(coreAction = e.key) }; onDismiss() }
+                        .padding(horizontal = 10.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(26.dp)) { e.icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                    Spacer(Modifier.width(12.dp))
+                    T(e.label, 14.sp, H.Text, Modifier.weight(1f), lines = 2)
+                    if (on) Icon(Icons.Filled.Check, null, tint = LocalAccent.current, modifier = Modifier.size(18.dp))
+                }
+            }
+            MenuRow(Icons.Filled.Apps, "Inú aplikáciu…") { apps = true }
         }
     }
 }
