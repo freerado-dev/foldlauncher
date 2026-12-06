@@ -166,6 +166,10 @@ object Apps {
     const val ACT = "act:"
     const val VOICE = "voice:"
     const val PKG = "pkg:"
+    const val SC = "sc:"
+    /** Aplikácie asistentov, ktorých skratky (napr. hlasový režim) ponúkneme pre stred gule. */
+    val ASSISTANT_APPS = listOf("com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard",
+        "ai.perplexity.app.android", "com.microsoft.copilot", "com.samsung.android.bixby.agent")
     const val SYS_ASSIST = "sys:assist"
     const val GOOGLE = "com.google.android.googlequicksearchbox"
     /** Predvolené: panel Gemini „Ask Gemini“ (hands-free spúšťanie Google zrušil). */
@@ -222,11 +226,35 @@ object Apps {
                 out[key] = Extra(key, "$appLabel – $what", runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull())
             }
         }
+        // skratky aplikácií asistentov (Claude, ChatGPT, Gemini…) – napr. hlasový režim, nový chat
+        for (pkg in ASSISTANT_APPS) {
+            val a = list.value.firstOrNull { it.pkg == pkg && !it.work } ?: continue
+            val icon = runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+            for (sc in packageShortcuts(pkg, a.user)) {
+                val key = SC + pkg + "|" + sc.id
+                val label = a.label + " – " + (sc.longLabel?.toString()?.takeIf { it.isNotBlank() } ?: sc.shortLabel?.toString() ?: sc.id)
+                out[key] = Extra(key, label,
+                    runCatching { la.getShortcutIconDrawable(sc, c.resources.displayMetrics.densityDpi)?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull() ?: icon)
+            }
+            // aj priamo „asistent“ danej aplikácie (napr. Claude ako asistent)
+            val ai = Intent(Intent.ACTION_ASSIST).setPackage(pkg)
+            val key = VOICE + Intent.ACTION_ASSIST + "|" + pkg
+            if (ai.resolveActivity(pm) != null && out.keys.none { it.startsWith(VOICE + Intent.ACTION_ASSIST + "|" + pkg) })
+                out[key] = Extra(key, a.label + " – asistent", icon)
+        }
         return out.values.toList()
     }
 
+    /** Všetky skratky aplikácie (statické aj dynamické), nielen pre hlavnú aktivitu. */
+    private fun packageShortcuts(pkg: String, user: UserHandle): List<android.content.pm.ShortcutInfo> = runCatching {
+        if (!la.hasShortcutHostPermission()) return emptyList()
+        val q = LauncherApps.ShortcutQuery().setPackage(pkg)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        (la.getShortcuts(q, user) ?: emptyList()).filter { it.isEnabled }.distinctBy { it.id }.sortedBy { it.rank }
+    }.getOrDefault(emptyList())
+
     fun labelForKey(c: Context, key: String): String? {
-        if (key == SYS_ASSIST || key.startsWith(PKG)) return voiceTargets(c).firstOrNull { it.key == key }?.label
+        if (key == SYS_ASSIST || key.startsWith(PKG) || key.startsWith(SC)) return voiceTargets(c).firstOrNull { it.key == key }?.label
         if (key.startsWith(VOICE)) return voiceTargets(c).firstOrNull { it.key == key }?.label
             ?: key.substringAfter("|").substringBefore('/').let { p ->
                 runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull()
@@ -256,6 +284,12 @@ object Apps {
             val launch = pm.getLaunchIntentForPackage(if (pkg == GOOGLE) "com.google.android.apps.bard" else pkg)
                 ?: pm.getLaunchIntentForPackage(pkg)
             return launch != null && runCatching { c.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        if (key.startsWith(SC)) {
+            val pkg = key.removePrefix(SC).substringBefore("|")
+            val id = key.substringAfter("|")
+            val a = list.value.firstOrNull { it.pkg == pkg && !it.work } ?: return false
+            return runCatching { la.startShortcut(pkg, id, null, null, a.user) }.isSuccess
         }
         if (key.startsWith(PKG)) {
             val i = c.packageManager.getLaunchIntentForPackage(key.removePrefix(PKG)) ?: return false
