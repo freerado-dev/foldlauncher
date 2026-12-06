@@ -165,6 +165,8 @@ object Apps {
 
     const val ACT = "act:"
     const val VOICE = "voice:"
+    const val PKG = "pkg:"
+    const val SYS_ASSIST = "sys:assist"
     const val GOOGLE = "com.google.android.googlequicksearchbox"
     /** Predvolené: panel Gemini „Ask Gemini“ (hands-free spúšťanie Google zrušil). */
     const val DEFAULT_CORE = VOICE + "android.intent.action.ASSIST|" + GOOGLE
@@ -173,6 +175,19 @@ object Apps {
     fun voiceTargets(c: Context): List<Extra> {
         val pm = c.packageManager
         val out = LinkedHashMap<String, Extra>()
+        // systémový predvolený asistent (ten, ktorý máš nastavený v Androide – Gemini alebo Bixby)
+        out[SYS_ASSIST] = Extra(SYS_ASSIST, "Predvolený asistent telefónu (podľa nastavení Androidu)", null)
+        // samotné aplikácie asistentov – otvorenie aplikácie funguje vždy
+        listOf(
+            "com.google.android.apps.bard" to "Gemini – otvoriť aplikáciu",
+            "com.samsung.android.bixby.agent" to "Bixby – otvoriť aplikáciu",
+            "com.samsung.android.visionintelligence" to "Bixby Vision – otvoriť aplikáciu",
+        ).forEach { (pkg, label) ->
+            if (pm.getLaunchIntentForPackage(pkg) != null) {
+                val key = PKG + pkg
+                out[key] = Extra(key, label, runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull())
+            }
+        }
         val gIcon = runCatching { pm.getApplicationIcon(GOOGLE).toBitmap(96, 96).asImageBitmap() }.getOrNull()
         if (gIcon != null) {
             listOf(
@@ -211,6 +226,7 @@ object Apps {
     }
 
     fun labelForKey(c: Context, key: String): String? {
+        if (key == SYS_ASSIST || key.startsWith(PKG)) return voiceTargets(c).firstOrNull { it.key == key }?.label
         if (key.startsWith(VOICE)) return voiceTargets(c).firstOrNull { it.key == key }?.label
             ?: key.substringAfter("|").substringBefore('/').let { p ->
                 runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull()
@@ -224,12 +240,26 @@ object Apps {
 
     /** Spustí bežnú aplikáciu aj skrytú aktivitu („act:balík/trieda“). */
     fun launchKey(c: Context, key: String): Boolean {
+        if (key == SYS_ASSIST) {
+            val pm = c.packageManager
+            for (a in listOf(Intent.ACTION_ASSIST, "android.intent.action.VOICE_ASSIST", Intent.ACTION_VOICE_COMMAND)) {
+                val i = Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (i.resolveActivity(pm) == null) continue
+                if (runCatching { c.startActivity(i) }.isSuccess) return true
+            }
+            return false
+        }
+        if (key.startsWith(PKG)) {
+            val i = c.packageManager.getLaunchIntentForPackage(key.removePrefix(PKG)) ?: return false
+            return runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
         if (key.startsWith(VOICE)) {
             val action = key.removePrefix(VOICE).substringBefore("|")
             val target = key.substringAfter("|")
             val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val cn = if (target.contains('/')) ComponentName.unflattenFromString(target) else null
             if (cn != null) i.component = cn else i.setPackage(target)
+            if (i.resolveActivity(c.packageManager) == null) return false
             return runCatching { c.startActivity(i) }.isSuccess
         }
         if (key.startsWith(ACT)) {
@@ -380,11 +410,15 @@ object Sys {
 
     /** Ťuknutie na stred gule: podľa nastavenia asistent, Google hlas alebo zvolená aplikácia. */
     fun core(ctx: Context) {
-        when (val a = Store.settings.value.coreAction) {
-            "assist" -> voice(ctx)
-            "google", "" -> if (!Apps.launchKey(ctx, Apps.DEFAULT_CORE)) voice(ctx)
-            else -> if (!Apps.launchKey(ctx, a)) voice(ctx)
+        val a = Store.settings.value.coreAction.let { if (it.isBlank() || it == "assist" || it == "google") Apps.DEFAULT_CORE else it }
+        if (Apps.launchKey(ctx, a)) return
+        // zvolený spôsob nefunguje (napr. po aktualizácii Gemini/Bixby) – skúsime ďalšie a dáme vedieť
+        val fallbacks = listOf(Apps.SYS_ASSIST, Apps.DEFAULT_CORE, Apps.PKG + "com.google.android.apps.bard", Apps.PKG + "com.samsung.android.bixby.agent")
+        for (f in fallbacks) if (f != a && Apps.launchKey(ctx, f)) {
+            Toast.makeText(ctx, "Zvolený asistent sa nedal spustiť – otvorený náhradný. Zmeň ho v Nastavenia → Gestá.", Toast.LENGTH_LONG).show()
+            return
         }
+        Toast.makeText(ctx, "Asistenta sa nepodarilo spustiť – vyber iný v Nastavenia → Gestá", Toast.LENGTH_LONG).show()
     }
 
     /** Spustí prvý intent, ktorý v telefóne niečo naozaj otvorí. */
