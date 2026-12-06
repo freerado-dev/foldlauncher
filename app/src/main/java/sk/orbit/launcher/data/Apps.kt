@@ -241,13 +241,21 @@ object Apps {
     /** Spustí bežnú aplikáciu aj skrytú aktivitu („act:balík/trieda“). */
     fun launchKey(c: Context, key: String): Boolean {
         if (key == SYS_ASSIST) {
+            // asistent nastavený v Androide (Gemini / Bixby…) – spúšťame priamo jeho, bez okna „Dokončiť akciu použitím“
             val pm = c.packageManager
+            val cr = c.contentResolver
+            val pkg = listOf("assistant", "voice_interaction_service").firstNotNullOfOrNull { k ->
+                runCatching { android.provider.Settings.Secure.getString(cr, k) }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }?.substringBefore('/')
+            } ?: GOOGLE
             for (a in listOf(Intent.ACTION_ASSIST, "android.intent.action.VOICE_ASSIST", Intent.ACTION_VOICE_COMMAND)) {
-                val i = Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val i = Intent(a).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (i.resolveActivity(pm) == null) continue
                 if (runCatching { c.startActivity(i) }.isSuccess) return true
             }
-            return false
+            val launch = pm.getLaunchIntentForPackage(if (pkg == GOOGLE) "com.google.android.apps.bard" else pkg)
+                ?: pm.getLaunchIntentForPackage(pkg)
+            return launch != null && runCatching { c.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         }
         if (key.startsWith(PKG)) {
             val i = c.packageManager.getLaunchIntentForPackage(key.removePrefix(PKG)) ?: return false
