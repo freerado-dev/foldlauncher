@@ -208,6 +208,20 @@ object Apps {
                 }
             }
         }
+        val defAssist = runCatching {
+            (android.provider.Settings.Secure.getString(c.contentResolver, "assistant")
+                ?: android.provider.Settings.Secure.getString(c.contentResolver, "voice_interaction_service"))
+                ?.let { ComponentName.unflattenFromString(it)?.packageName }
+        }.getOrNull()
+        // všetky aplikácie, ktoré sa správajú ako asistent (aj tie, ktoré nie sú predvolené)
+        val assistantPkgs = LinkedHashSet<String>(ASSISTANT_APPS)
+        listOf(Intent.ACTION_ASSIST, Intent.ACTION_VOICE_COMMAND, "android.intent.action.VOICE_ASSIST").forEach { act ->
+            runCatching { pm.queryIntentActivities(Intent(act), android.content.pm.PackageManager.MATCH_ALL) }.getOrDefault(emptyList())
+                .forEach { ri -> ri.activityInfo?.packageName?.let { assistantPkgs += it } }
+        }
+        runCatching { pm.queryIntentServices(Intent("android.service.voice.VoiceInteractionService"), android.content.pm.PackageManager.MATCH_ALL) }
+            .getOrDefault(emptyList()).forEach { ri -> ri.serviceInfo?.packageName?.let { assistantPkgs += it } }
+        assistantPkgs.remove(c.packageName); assistantPkgs.remove(GOOGLE)
         val actions = listOf(
             Intent.ACTION_VOICE_COMMAND to "hlasový príkaz",
             Intent.ACTION_ASSIST to "asistent",
@@ -223,14 +237,18 @@ object Apps {
                 val key = VOICE + action + "|" + cn.flattenToString()
                 if (out.containsKey(key)) continue
                 val appLabel = runCatching { pm.getApplicationLabel(ai.applicationInfo).toString() }.getOrDefault(ai.packageName)
-                out[key] = Extra(key, "$appLabel – $what", runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull())
+                val note = if (action == Intent.ACTION_ASSIST && ai.packageName != defAssist) " (len ak je predvolený asistent)" else ""
+                out[key] = Extra(key, "$appLabel – $what$note", runCatching { ri.loadIcon(pm).toBitmap(96, 96).asImageBitmap() }.getOrNull())
             }
         }
         // skratky aplikácií asistentov (Claude, ChatGPT, Gemini…) – napr. hlasový režim, nový chat
-        for (pkg in ASSISTANT_APPS) {
-            val a = list.value.firstOrNull { it.pkg == pkg && !it.work } ?: continue
+        val deep = ArrayList<Extra>()
+        for (pkg in assistantPkgs) {
+            val app = list.value.firstOrNull { it.pkg == pkg && !it.work }
+            val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
+            val a = object { val label = app?.label ?: pm.getApplicationLabel(appInfo).toString() }
             val icon = runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
-            for (sc in packageShortcuts(pkg, a.user)) {
+            if (app != null) for (sc in packageShortcuts(pkg, app.user)) {
                 val key = SC + pkg + "|" + sc.id
                 val label = a.label + " – " + (sc.longLabel?.toString()?.takeIf { it.isNotBlank() } ?: sc.shortLabel?.toString() ?: sc.id)
                 out[key] = Extra(key, label,
@@ -249,12 +267,25 @@ object Apps {
                     if (!out.containsKey(k)) out[k] = Extra(k, a.label + " – " + lbl, icon)
                 }
             }
+            // ďalšie obrazovky aplikácie (napr. hlasový režim) – na vyskúšanie
+            runCatching {
+                pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_ACTIVITIES).activities?.forEach { ai ->
+                    if (!ai.exported || ai.permission != null || !ai.enabled) return@forEach
+                    val cn = ComponentName(pkg, ai.name)
+                    val k = ACT + cn.flattenToString()
+                    val short = ai.name.substringAfterLast('.')
+                    val lbl = ai.loadLabel(pm).toString().let { if (it.isBlank() || it == a.label) short else "$it ($short)" }
+                    if (out.keys.none { it.endsWith(cn.flattenToString()) }) deep += Extra(k, a.label + " › " + lbl, icon)
+                }
+            }
             // aj priamo „asistent“ danej aplikácie (napr. Claude ako asistent)
             val ai = Intent(Intent.ACTION_ASSIST).setPackage(pkg)
             val key = VOICE + Intent.ACTION_ASSIST + "|" + pkg
             if (ai.resolveActivity(pm) != null && out.keys.none { it.startsWith(VOICE + Intent.ACTION_ASSIST + "|" + pkg) })
-                out[key] = Extra(key, a.label + " – asistent", icon)
+                out[key] = Extra(key, a.label + " – asistent" + (if (pkg != defAssist) " (len ak je predvolený asistent)" else ""), icon)
         }
+        // obrazovky aplikácií asistentov na koniec zoznamu
+        deep.sortedBy { it.label.lowercase() }.forEach { if (!out.containsKey(it.key)) out[it.key] = it }
         return out.values.toList()
     }
 
