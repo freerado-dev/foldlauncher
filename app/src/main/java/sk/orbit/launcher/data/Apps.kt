@@ -169,7 +169,7 @@ object Apps {
     const val SC = "sc:"
     /** Aplikácie asistentov, ktorých skratky (napr. hlasový režim) ponúkneme pre stred gule. */
     val ASSISTANT_APPS = listOf("com.anthropic.claude", "com.openai.chatgpt", "com.google.android.apps.bard",
-        "ai.perplexity.app.android", "com.microsoft.copilot", "com.samsung.android.bixby.agent")
+        "ai.perplexity.app.android", "com.microsoft.copilot", "ai.x.grok", "com.samsung.android.bixby.agent")
     const val SYS_ASSIST = "sys:assist"
     const val GOOGLE = "com.google.android.googlequicksearchbox"
     /** Predvolené: panel Gemini „Ask Gemini“ (hands-free spúšťanie Google zrušil). */
@@ -235,6 +235,19 @@ object Apps {
                 val label = a.label + " – " + (sc.longLabel?.toString()?.takeIf { it.isNotBlank() } ?: sc.shortLabel?.toString() ?: sc.id)
                 out[key] = Extra(key, label,
                     runCatching { la.getShortcutIconDrawable(sc, c.resources.displayMetrics.densityDpi)?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull() ?: icon)
+            }
+            // otvoriť chat (samotná aplikácia)
+            if (pm.getLaunchIntentForPackage(pkg) != null) {
+                val k = PKG + pkg
+                if (!out.containsKey(k)) out[k] = Extra(k, a.label + " – otvoriť chat", icon)
+            }
+            // hlasové akcie, ktoré aplikácia ponúka (hlasový povel / hlasový asistent)
+            listOf("android.intent.action.VOICE_ASSIST" to "hlasový povel", Intent.ACTION_VOICE_COMMAND to "hlasový príkaz",
+                "android.speech.action.VOICE_SEARCH_HANDS_FREE" to "hneď počúvať").forEach { (act, lbl) ->
+                if (Intent(act).setPackage(pkg).resolveActivity(pm) != null) {
+                    val k = VOICE + act + "|" + pkg
+                    if (!out.containsKey(k)) out[k] = Extra(k, a.label + " – " + lbl, icon)
+                }
             }
             // aj priamo „asistent“ danej aplikácie (napr. Claude ako asistent)
             val ai = Intent(Intent.ACTION_ASSIST).setPackage(pkg)
