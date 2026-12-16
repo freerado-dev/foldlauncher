@@ -738,6 +738,7 @@ private fun Text2(label: String) {
 }
 
 /** Zoznam notifikácií z orbu notifikácií – rovnaký vzhľad ako okno priečinka. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotifWindow(time: FloatState, speed: Float, modifier: Modifier, onClose: () -> Unit) {
     val acc = LocalAccent.current
