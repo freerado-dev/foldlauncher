@@ -381,13 +381,13 @@ fun OrbitArea(
     // notifikácie: počet na odznaku a krátky text pod orbom
     val notifs by Badges.state.collectAsState()
     val dens = LocalDensity.current
-    val badgeData = remember(orbs, notifs, apps, s.badges, s.notifText, s.renames) {
+    val badgeData = remember(orbs, notifs, apps, s.badges, s.notifTextOrb, s.renames) {
         orbs.map { o ->
             val keys = if (o.folder) o.apps else listOfNotNull(o.app)
             val (count, best) = Badges.forKeys(keys, notifs)
             val countL = if (s.badges && count > 0) tm.measure(if (count > 99) "99+" else "$count",
                 TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)) else null
-            val line = if (s.notifText && best != null) {
+            val line = if (s.notifTextOrb && best != null) {
                 val (k, n) = best
                 val txt = if (o.folder) (apps.firstOrNull { it.key == k }?.let { sk.orbit.launcher.data.labelOf(it, s) } ?: "") + ": " + n.line else n.line
                 if (txt.isBlank()) null else tm.measure(

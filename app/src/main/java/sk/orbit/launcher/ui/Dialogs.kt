@@ -657,7 +657,8 @@ fun SettingsScreen(
                             sk.orbit.launcher.data.Badges.openAccess(ctx)
                         }
                         Toggle("Odznaky s počtom", "Na orboch, priečinkoch, v zozname a lište", s.badges) { v -> Store.update { it.copy(badges = v) } }
-                        Toggle("Krátky text notifikácie", "Pod orbom, v priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
+                        Toggle("Krátky text pod orbom", "Text notifikácie pod orbom na ploche", s.notifTextOrb) { v -> Store.update { it.copy(notifTextOrb = v) } }
+                        Toggle("Krátky text v priečinku a zozname", "V otvorenom priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
                         Toggle("Orb notifikácií", "Objaví sa len keď prídu notifikácie; ťuknutím zobrazí ich zoznam", s.notifOrb) { v -> Store.update { it.copy(notifOrb = v) } }
                         Toggle("Spotify orb pri slúchadlách", "Objaví sa po pripojení slúchadiel, po odpojení zmizne", s.headphoneOrb) { v -> Store.update { it.copy(headphoneOrb = v) } }
 
