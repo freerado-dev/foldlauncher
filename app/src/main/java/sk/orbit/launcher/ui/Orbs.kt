@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.runtime.Composable
@@ -126,12 +128,28 @@ class Sphere {
 
     init { rotate(-0.35f, 0.25f) }
 
-    fun setCount(c: Int) {
-        if (c == n) return
-        n = c
-        bx = FloatArray(c); by = FloatArray(c); bz = FloatArray(c)
-        px = FloatArray(c); py = FloatArray(c); pz = FloatArray(c); pr = FloatArray(c)
-        order = IntArray(c) { it }
+    private var sig = ""
+
+    /** c = všetky orby; extras = miesta pre dočasné orby na konci zoznamu (0 = hore, 1 = dole). */
+    fun setCount(total: Int, extras: List<Int> = emptyList()) {
+        val s = "$total/$extras"
+        if (s == sig) return
+        sig = s
+        val c = total - extras.size
+        n = total
+        bx = FloatArray(total); by = FloatArray(total); bz = FloatArray(total)
+        px = FloatArray(total); py = FloatArray(total); pz = FloatArray(total); pr = FloatArray(total)
+        order = IntArray(total) { it }
+        // dočasné orby sedia mimo čiar (nad a pod rovníkom), takže ostatné orby sa nepohnú
+        extras.forEachIndexed { k, slot ->
+            val idx = c + k
+            val up = slot == 0
+            bx[idx] = if (up) 0.4f else -0.4f; by[idx] = if (up) -0.72f else 0.72f; bz[idx] = 0.57f
+        }
+        layoutBase(c)
+    }
+
+    private fun layoutBase(c: Int) {
         // orby sedia na čiarach gule: rovník a dva poludníky (tie isté kruhy, ktoré sú nakreslené)
         val onEq = if (c <= 6) c else (c + 1) / 2
         val rest = c - onEq
@@ -296,7 +314,10 @@ fun OrbitArea(
     SphereBus.current = sphere
     // východzia poloha orbov
     sphere.target = if (s.homePoseOn && s.homePose.size == 9) s.homePose.toFloatArray() else null
-    sphere.setCount(orbs.size)
+    sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { if (it.id == sk.orbit.launcher.data.Dyn.MUSIC) 0 else 1 })
+    // čas objavenia dočasných orbov (animácia „vyskočenia“)
+    val born = remember { HashMap<String, Float>() }
+    born.keys.retainAll(orbs.map { it.id }.toSet())
     val pressed = remember { mutableIntStateOf(-1) }
     val press = animateFloatAsState(if (pressed.intValue >= 0) 1f else 0f, label = "press")
 
@@ -477,7 +498,15 @@ fun OrbitArea(
         fun drawOrb(i: Int) {
             val o = orbs[i]
             val f = (sphere.pz[i] + 1f) / 2f
-            val r = sphere.pr[i]
+            val grow = if (sk.orbit.launcher.data.Dyn.isDyn(o)) {
+                val b0 = born.getOrPut(o.id) { traw }
+                val g = ((traw - b0) / 0.7f).coerceIn(0f, 1f)
+                // „easeOutBack“ – orb jemne prestrelí a usadí sa
+                val q = g - 1f
+                1f + 2.2f * q * q * q + 1.2f * q * q
+            } else 1f
+            if (grow <= 0.01f) return
+            val r = sphere.pr[i] * grow
             val p = Offset(sphere.px[i], sphere.py[i])
             val col = accentOf(o.color, acc)
             val style = if (o.style >= 0) o.style else (i * 3 + 1) % 5
@@ -706,4 +735,73 @@ private fun Text2(label: String) {
         label, color = H.Text, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center, lineHeight = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
     )
+}
+
+/** Zoznam notifikácií z orbu notifikácií – rovnaký vzhľad ako okno priečinka. */
+@Composable
+fun NotifWindow(time: FloatState, speed: Float, modifier: Modifier, onClose: () -> Unit) {
+    val acc = LocalAccent.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val items by Badges.items.collectAsState()
+    val apps by Apps.list.collectAsState()
+    val st by sk.orbit.launcher.data.Store.settings.collectAsState()
+    Column(
+        modifier
+            .background(Color(0xC0030A0C), RoundedCornerShape(26.dp))
+            .glass(acc, 26.dp, 1.2f)
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Opustiť", Icons.AutoMirrored.Filled.ArrowBack, onClick = onClose)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                T("Notifikácie", 22.sp, H.Text, weight = FontWeight.Light)
+                T(when (items.size) { 1 -> "1 notifikácia"; in 2..4 -> "${items.size} notifikácie"; else -> "${items.size} notifikácií" }, 11.sp, H.Dim)
+            }
+            GlassButton("Vymazať", Icons.Filled.ClearAll, onClick = { Badges.dismissAll(); onClose() })
+        }
+        val fmt = remember { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+            itemsIndexed(items, key = { _, n -> n.key }) { i, n ->
+                val app = apps.firstOrNull { it.pkg == n.pkg && !it.work } ?: apps.firstOrNull { it.pkg == n.pkg }
+                val label = app?.let { sk.orbit.launcher.data.labelOf(it, st) } ?: n.pkg
+                val bubble = when (abs(n.pkg.hashCode()) % 5) { 3 -> H.Purple; 4 -> H.Orange; else -> acc }
+                val ic = rememberIcon(app?.key)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(18.dp))
+                        .combinedClickable(onClick = { Badges.open(ctx, n); onClose() }, onLongClick = { if (n.clearable) Badges.dismiss(n) })
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val r = size.minDimension / 2
+                            val pulse = 0.85f + 0.15f * sin(time.floatValue * speed * 1.3f + i)
+                            drawCircle(Brush.radialGradient(listOf(bubble.copy(alpha = 0.5f * pulse), bubble.copy(alpha = 0.1f), Color.Transparent), center, r), r, center)
+                            drawCircle(bubble.copy(alpha = 0.45f), r * 0.74f, center, style = Stroke(1f * density))
+                        }
+                        if (ic != null) Image(ic, null, Modifier.size(30.dp).clip(CircleShape), colorFilter = if (st.holoIcons) holoFilter(bubble) else null)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Text(label, color = H.Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            androidx.compose.material3.Text(" · " + fmt.format(java.util.Date(n.time)), color = H.Dim, fontSize = 11.sp, maxLines = 1)
+                        }
+                        n.title?.takeIf { it.isNotBlank() }?.let {
+                            androidx.compose.material3.Text(it, color = H.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        n.text?.takeIf { it.isNotBlank() }?.let {
+                            androidx.compose.material3.Text(it, color = H.Dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+                        }
+                    }
+                    if (n.clearable) Box(
+                        Modifier.size(40.dp).clip(CircleShape).combinedClickable(onClick = { Badges.dismiss(n) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.Icon(Icons.Filled.Close, "Zrušiť", tint = H.Dim, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+    }
 }

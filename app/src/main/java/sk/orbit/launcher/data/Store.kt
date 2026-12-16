@@ -90,6 +90,8 @@ data class Settings(
     val weatherApp: String = "",
     val badges: Boolean = true,
     val notifText: Boolean = true,
+    val headphoneOrb: Boolean = true,
+    val notifOrb: Boolean = true,
     val snapGrid: Boolean = true,
     val gridStep: Float = 16f,
     // zoznam aplikácií (ako vo Fold Launcheri)
@@ -304,7 +306,7 @@ object Store {
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
         .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("pullDownNotif", s.pullDownNotif).put("coreAction", s.coreAction).put("lineStrength", s.lineStrength.toDouble())
-        .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("headphoneOrb", s.headphoneOrb).put("notifOrb", s.notifOrb).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -361,6 +363,8 @@ object Store {
             weatherApp = j.optString("weatherApp", ""),
             badges = j.optBoolean("badges", d.badges),
             notifText = j.optBoolean("notifText", d.notifText),
+            headphoneOrb = j.optBoolean("headphoneOrb", d.headphoneOrb),
+            notifOrb = j.optBoolean("notifOrb", d.notifOrb),
             snapGrid = j.optBoolean("snapGrid", d.snapGrid),
             gridStep = j.optDouble("gridStep", d.gridStep.toDouble()).toFloat(),
             drawerStyle = runCatching { DrawerStyle.valueOf(j.optString("drawerStyle")) }.getOrDefault(d.drawerStyle),

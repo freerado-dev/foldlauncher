@@ -182,7 +182,8 @@ fun OrbitRoot() {
     // ---------- stav ----------
     var ov by remember { mutableStateOf<Ov>(Ov.None) }
     var folderId by remember { mutableStateOf<String?>(null) }
-    val folder = orbs.firstOrNull { it.id == folderId && it.folder }
+    val allOrbs = sk.orbit.launcher.data.rememberAllOrbs(orbs, s)
+    val folder = allOrbs.firstOrNull { it.id == folderId && it.folder }
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val drawer = remember { Animatable(0f) }
@@ -301,9 +302,17 @@ fun OrbitRoot() {
                 ) {
                     val stage: @Composable (Modifier) -> Unit = { m ->
                         CenterStage(
-                            m, orbs, folder, s, time, galaxy, editMode, profile, lay,
-                            onOrb = { o -> if (o.folder) folderId = o.id else launch(o.app) },
-                            onOrbLong = { o -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) },
+                            m, allOrbs, folder, s, time, galaxy, editMode, profile, lay,
+                            onOrb = { o ->
+                                val one = sk.orbit.launcher.data.Badges.items.value.singleOrNull()
+                                when {
+                                    // jedna notifikácia – rovno ju otvorí, viac – zoznam
+                                    o.id == sk.orbit.launcher.data.Dyn.NOTIF && one != null -> sk.orbit.launcher.data.Badges.open(ctx, one)
+                                    o.folder -> folderId = o.id
+                                    else -> launch(o.app)
+                                }
+                            },
+                            onOrbLong = { o -> if (!sk.orbit.launcher.data.Dyn.isDyn(o)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) } },
                             onCore = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); Sys.core(ctx) },
                             onEmptyLong = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.HomeMenu },
                             onEmptyDoubleTap = { if (s.doubleTapLock) sk.orbit.launcher.data.Lock.lock(ctx) },
@@ -492,7 +501,8 @@ private fun FolderLayer(
         exit = fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.9f),
     ) {
         last?.let { f ->
-            FolderWindow(f, time, s.speed, s.holoIcons, Modifier.fillMaxSize(),
+            if (f.id == sk.orbit.launcher.data.Dyn.NOTIF) NotifWindow(time, s.speed, Modifier.fillMaxSize(), onClose = onCloseFolder)
+            else FolderWindow(f, time, s.speed, s.holoIcons, Modifier.fillMaxSize(),
                 onClose = onCloseFolder, onLaunch = onLaunch, onLong = onFolderAppLong, onAdd = onFolderAdd, onEdit = onFolderEdit)
         }
     }

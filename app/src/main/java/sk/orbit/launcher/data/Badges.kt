@@ -15,8 +15,15 @@ data class NotifInfo(val count: Int, val title: String?, val text: String?, val 
     val line: String get() = listOfNotNull(title?.takeIf { it.isNotBlank() }, text?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
+/** Jedna notifikácia pre zoznam v orbe notifikácií. */
+data class NotifItem(
+    val key: String, val pkg: String, val title: String?, val text: String?, val time: Long,
+    val intent: android.app.PendingIntent?, val clearable: Boolean, val autoCancel: Boolean,
+)
+
 object Badges {
     val state = MutableStateFlow<Map<String, NotifInfo>>(emptyMap())
+    val items = MutableStateFlow<List<NotifItem>>(emptyList())
     val connected = MutableStateFlow(false)
     @Volatile var service: BadgeService? = null
 
@@ -35,6 +42,24 @@ object Badges {
             ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
+
+    /** Otvorí notifikáciu (ako ťuknutie v lište); ak sa nedá, otvorí aplikáciu. */
+    fun open(ctx: Context, n: NotifItem) {
+        val ok = n.intent != null && runCatching {
+            val opts = if (android.os.Build.VERSION.SDK_INT >= 34)
+                android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                    android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+            n.intent.send(ctx, 0, null, null, null, null, opts)
+        }.isSuccess
+        if (!ok) runCatching {
+            ctx.packageManager.getLaunchIntentForPackage(n.pkg)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        if (n.autoCancel) dismiss(n)
+    }
+
+    fun dismiss(n: NotifItem) { runCatching { service?.cancelNotification(n.key) } }
+
+    fun dismissAll() { runCatching { service?.cancelAllNotifications() } }
 
     /** Súhrn pre priečinok: súčet a najnovšia notifikácia. */
     fun forKeys(keys: List<String>, map: Map<String, NotifInfo>): Pair<Int, Pair<String, NotifInfo>?> {
@@ -61,6 +86,7 @@ class BadgeService : NotificationListenerService() {
         if (Badges.service === this) Badges.service = null
         Badges.connected.value = false
         Badges.state.value = emptyMap()
+        Badges.items.value = emptyList()
         runCatching { NotificationListenerService.requestRebind(component(this)) }
     }
     override fun onNotificationRankingUpdate(rankingMap: NotificationListenerService.RankingMap?) = refresh()
@@ -70,7 +96,21 @@ class BadgeService : NotificationListenerService() {
     private fun refresh() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return
         val out = HashMap<String, NotifInfo>()
-        list.filter { !it.isOngoing && it.packageName != packageName }
+        val shown = list.filter { !it.isOngoing && it.packageName != packageName }
+        Badges.items.value = shown
+            .filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
+            .map { sb ->
+                val e = sb.notification.extras
+                NotifItem(
+                    sb.key, sb.packageName,
+                    e?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+                    (e?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e?.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
+                    sb.postTime, sb.notification.contentIntent, sb.isClearable,
+                    (sb.notification.flags and Notification.FLAG_AUTO_CANCEL) != 0,
+                )
+            }
+            .sortedByDescending { it.time }
+        shown
             .groupBy { it.packageName }
             .forEach { (pkg, all) ->
                 val real = all.filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
