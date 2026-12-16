@@ -55,7 +55,9 @@ class BadgeService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
-    private fun refresh() {
+    private fun refresh() = runCatching { refreshUnsafe() }.let { }
+
+    private fun refreshUnsafe() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return
         val out = HashMap<String, NotifInfo>()
         list.filter { !it.isOngoing && it.packageName != packageName }
@@ -64,12 +66,20 @@ class BadgeService : NotificationListenerService() {
                 // Súhrnné notifikácie skupín nepočítame, ak má aplikácia aj jednotlivé správy.
                 val real = all.filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
                 val use = real.ifEmpty { all }.sortedBy { it.postTime }
-                val last = use.last().notification.extras
-                out[pkg] = NotifInfo(
-                    use.size,
-                    last?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
-                    (last?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: last?.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
-                )
+                // Niektoré aplikácie posielajú poškodené „extras“ (napr. duplicitný kľúč) – čítanie by zhodilo launcher.
+                // Vtedy použijeme iný (starší) záznam, alebo aspoň len počet bez textu.
+                var title: String? = null
+                var text: String? = null
+                for (sbn in use.asReversed()) {
+                    val ok = runCatching {
+                        val e = sbn.notification.extras
+                        title = e?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                        text = (e?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e?.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+                    }.isSuccess
+                    if (ok) break
+                    title = null; text = null
+                }
+                out[pkg] = NotifInfo(use.size, title, text)
             }
         Badges.state.value = out
     }
