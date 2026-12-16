@@ -93,18 +93,23 @@ class BadgeService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
-    private fun refresh() {
+    private fun refresh() = runCatching { refreshUnsafe() }.let { }
+
+    private fun refreshUnsafe() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return
         val out = HashMap<String, NotifInfo>()
         val shown = list.filter { !it.isOngoing && it.packageName != packageName }
         Badges.items.value = shown
             .filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
             .map { sb ->
-                val e = sb.notification.extras
+                // poškodené „extras“ niektorých aplikácií nesmú zhodiť launcher – vtedy bez textu
+                val (title, text) = runCatching {
+                    val e = sb.notification.extras
+                    e?.getCharSequence(Notification.EXTRA_TITLE)?.toString() to
+                        (e?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e?.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+                }.getOrDefault(null to null)
                 NotifItem(
-                    sb.key, sb.packageName,
-                    e?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
-                    (e?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e?.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
+                    sb.key, sb.packageName, title, text,
                     sb.postTime, sb.notification.contentIntent, sb.isClearable,
                     (sb.notification.flags and Notification.FLAG_AUTO_CANCEL) != 0,
                 )
@@ -116,13 +121,18 @@ class BadgeService : NotificationListenerService() {
                 val real = all.filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 }
                 val use = real.ifEmpty { all }.sortedBy { it.postTime }
                 val lastN = use.last()
-                val last = lastN.notification.extras
-                out[pkg] = NotifInfo(
-                    use.size,
-                    last?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
-                    (last?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: last?.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
-                    lastN.postTime,
-                )
+                var title: String? = null
+                var text: String? = null
+                for (sbn in use.asReversed()) {
+                    val ok = runCatching {
+                        val e = sbn.notification.extras
+                        title = e?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                        text = (e?.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e?.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+                    }.isSuccess
+                    if (ok) break
+                    title = null; text = null
+                }
+                out[pkg] = NotifInfo(use.size, title, text, lastN.postTime)
             }
         Badges.state.value = out
     }
