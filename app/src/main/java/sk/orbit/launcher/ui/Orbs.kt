@@ -129,6 +129,8 @@ class Sphere {
     init { rotate(-0.35f, 0.25f) }
 
     private var sig = ""
+    private var base = 0
+    private var fixX = FloatArray(0); private var fixY = FloatArray(0)
 
     /** c = všetky orby; extras = miesta pre dočasné orby na konci zoznamu (0 = hore, 1 = dole). */
     fun setCount(total: Int, extras: List<Int> = emptyList()) {
@@ -140,12 +142,10 @@ class Sphere {
         bx = FloatArray(total); by = FloatArray(total); bz = FloatArray(total)
         px = FloatArray(total); py = FloatArray(total); pz = FloatArray(total); pr = FloatArray(total)
         order = IntArray(total) { it }
-        // dočasné orby sedia mimo čiar (nad a pod rovníkom), takže ostatné orby sa nepohnú
-        extras.forEachIndexed { k, slot ->
-            val idx = c + k
-            val up = slot == 0
-            bx[idx] = if (up) 0.4f else -0.4f; by[idx] = if (up) -0.72f else 0.72f; bz[idx] = 0.57f
-        }
+        // dočasné orby neležia na guli – sú pevne vpredu pri jadre (hore vpravo a dole), ostatné orby sa nepohnú
+        base = c
+        fixX = FloatArray(extras.size) { k -> if (extras[k] == 0) 0.22f else 0.12f }
+        fixY = FloatArray(extras.size) { k -> if (extras[k] == 0) -0.46f else 0.58f }
         layoutBase(c)
     }
 
@@ -274,6 +274,15 @@ class Sphere {
             py[i] = c.y + y * radius * persp
             pz[i] = z
             pr[i] = d / 2f * (0.5f + 0.6f * f)
+        }
+        // pevné dočasné orby – vždy vpredu, neotáčajú sa s guľou
+        for (k in fixX.indices) {
+            val i = base + k
+            if (i >= n) break
+            px[i] = c.x + fixX[k] * radius
+            py[i] = c.y + fixY[k] * radius
+            pz[i] = 1f
+            pr[i] = d / 2f * 0.95f
         }
         // zoradenie podľa hĺbky (zadné prvé) – vkladanie, n je malé
         for (i in 0 until n) order[i] = i
