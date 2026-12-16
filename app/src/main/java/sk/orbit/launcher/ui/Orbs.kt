@@ -129,8 +129,19 @@ class Sphere {
     init { rotate(-0.35f, 0.25f) }
 
     private var sig = ""
-    private var base = 0
-    private var fixX = FloatArray(0); private var fixY = FloatArray(0)
+
+    private val extraCache = HashMap<Int, FloatArray>()
+    private var cacheBase = -1
+
+    /** Otočenie bodu okolo osi x/y/z (0/1/2) o uhol a. */
+    private fun spin(v: FloatArray, axis: Int, a: Float): FloatArray {
+        val c = cos(a); val s = sin(a)
+        return when (axis) {
+            0 -> floatArrayOf(v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c)
+            1 -> floatArrayOf(v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c)
+            else -> floatArrayOf(v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
+        }
+    }
 
     /** c = všetky orby; extras = miesta pre dočasné orby na konci zoznamu (0 = hore, 1 = dole). */
     fun setCount(total: Int, extras: List<Int> = emptyList()) {
@@ -142,11 +153,42 @@ class Sphere {
         bx = FloatArray(total); by = FloatArray(total); bz = FloatArray(total)
         px = FloatArray(total); py = FloatArray(total); pz = FloatArray(total); pr = FloatArray(total)
         order = IntArray(total) { it }
-        // dočasné orby neležia na guli – sú pevne vpredu pri jadre (hore vpravo a dole), ostatné orby sa nepohnú
-        base = c
-        fixX = FloatArray(extras.size) { k -> if (extras[k] == 0) 0.22f else 0.12f }
-        fixY = FloatArray(extras.size) { k -> if (extras[k] == 0) -0.46f else 0.58f }
         layoutBase(c)
+        // dočasné orby sedia na čiarach gule a otáčajú sa s ňou. Miesto: v (východzej) polohe vpredu –
+        // Spotify hore vpravo od jadra, notifikácie dole; ostatné orby sa nepohnú.
+        val ref = target ?: m
+        if (c != cacheBase) { extraCache.clear(); cacheBase = c }
+        extras.forEachIndexed { k, slot ->
+            val idx = c + k
+            extraCache[slot]?.let { bx[idx] = it[0]; by[idx] = it[1]; bz[idx] = it[2]; return@forEachIndexed }
+            val sx = if (slot == 0) 0.16f else 0.06f
+            val sy = if (slot == 0) -0.45f else 0.49f
+            val sz = sqrt((1f - sx * sx - sy * sy).coerceAtLeast(0f))
+            // z obrazovky do súradníc gule (transponovaná rotácia)
+            val vx = ref[0] * sx + ref[3] * sy + ref[6] * sz
+            val vy = ref[1] * sx + ref[4] * sy + ref[7] * sz
+            val vz = ref[2] * sx + ref[5] * sy + ref[8] * sz
+            var best: FloatArray? = null
+            var bestD = Float.MAX_VALUE
+            for (ring in 0..2) {
+                // najbližší bod na danej čiare (rovník / poludník)
+                val q = floatArrayOf(vx, vy, vz)
+                q[if (ring == 0) 1 else if (ring == 1) 2 else 0] = 0f
+                val l = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2])
+                if (l < 1e-3f) continue
+                for (j in 0..2) q[j] /= l
+                // posun po čiare, ak je miesto obsadené iným orbom
+                val axis = if (ring == 0) 1 else if (ring == 1) 2 else 0
+                val free = (0..18).asSequence().map { st -> (if (st % 2 == 0) 1 else -1) * ((st + 1) / 2) * 0.15f }
+                    .map { a -> spin(q, axis, a) }
+                    .firstOrNull { cand -> (0 until idx).none { o -> cand[0] * bx[o] + cand[1] * by[o] + cand[2] * bz[o] > 0.93f } } ?: q
+                val dd = (free[0] - vx) * (free[0] - vx) + (free[1] - vy) * (free[1] - vy) + (free[2] - vz) * (free[2] - vz)
+                if (dd < bestD) { bestD = dd; best = free }
+            }
+            val b = best ?: floatArrayOf(vx, vy, vz)
+            extraCache[slot] = b
+            bx[idx] = b[0]; by[idx] = b[1]; bz[idx] = b[2]
+        }
     }
 
     private fun layoutBase(c: Int) {
@@ -275,15 +317,7 @@ class Sphere {
             pz[i] = z
             pr[i] = d / 2f * (0.5f + 0.6f * f)
         }
-        // pevné dočasné orby – vždy vpredu, neotáčajú sa s guľou
-        for (k in fixX.indices) {
-            val i = base + k
-            if (i >= n) break
-            px[i] = c.x + fixX[k] * radius
-            py[i] = c.y + fixY[k] * radius
-            pz[i] = 1f
-            pr[i] = d / 2f * 0.95f
-        }
+
         // zoradenie podľa hĺbky (zadné prvé) – vkladanie, n je malé
         for (i in 0 until n) order[i] = i
         for (i in 1 until n) {
