@@ -34,6 +34,10 @@ data class Orb(
 
 data class Settings(
     val accent: Int = 0,
+    /** vlastná farba témy (ARGB), použije sa keď accent == CUSTOM_ACCENT */
+    val customAccent: Int = 0xFF4FF0E6.toInt(),
+    /** sila osvetlenia farbou na ploche (0 = žiadne, 1 = pôvodné, 3 = silné) */
+    val glow: Float = 1f,
     val core: CoreStyle = CoreStyle.GALAXY_RING,
     // na šírku
     val leftPanel: Boolean = true,
@@ -292,7 +296,7 @@ object Store {
     }
 
     private fun settingsJson(s: Settings) = JSONObject()
-        .put("accent", s.accent).put("core", s.core.name)
+        .put("accent", s.accent).put("customAccent", s.customAccent).put("glow", s.glow.toDouble()).put("core", s.core.name)
         .put("leftPanel", s.leftPanel).put("rightPanel", s.rightPanel)
         .put("topBar", s.topBar).put("topWidget", s.topWidget)
         .put("searchBar", s.searchBar).put("recentBar", s.recentBar)
@@ -317,6 +321,8 @@ object Store {
         val d = Settings()
         return Settings(
             accent = j.optInt("accent", d.accent),
+            customAccent = j.optInt("customAccent", d.customAccent),
+            glow = j.optDouble("glow", d.glow.toDouble()).toFloat(),
             core = runCatching { CoreStyle.valueOf(j.optString("core")) }.getOrDefault(d.core),
             leftPanel = j.optBoolean("leftPanel", d.leftPanel),
             rightPanel = j.optBoolean("rightPanel", d.rightPanel),

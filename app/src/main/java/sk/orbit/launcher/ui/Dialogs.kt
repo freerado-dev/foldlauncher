@@ -82,6 +82,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -496,6 +502,69 @@ internal fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRa
     }
 }
 
+/** Interaktívny výber farby: štvorec sýtosť/jas + dúhový pruh odtieňa. */
+@Composable
+internal fun ColorPicker(initial: Color, onChange: (Color) -> Unit) {
+    val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) } }
+    var h by remember { mutableFloatStateOf(hsv[0]) }
+    var sat by remember { mutableFloatStateOf(hsv[1]) }
+    var v by remember { mutableFloatStateOf(hsv[2]) }
+    fun cur() = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v)))
+    fun emit() = onChange(cur())
+    Column(Modifier.padding(horizontal = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(cur()).border(1.dp, Color.White.copy(alpha = 0.5f), CircleShape))
+            Spacer(Modifier.width(10.dp))
+            T("Ťahaj prstom po ploche a po dúhovom pruhu", 12.sp, H.Dim)
+        }
+        Spacer(Modifier.height(10.dp))
+        val hueColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, 1f, 1f)))
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(14.dp))
+                .pointerInput(Unit) {
+                    fun upd(o: Offset) {
+                        sat = (o.x / size.width).coerceIn(0f, 1f); v = 1f - (o.y / size.height).coerceIn(0f, 1f); emit()
+                    }
+                    awaitEachGesture {
+                        val d = awaitFirstDown(); d.consume(); upd(d.position)
+                        while (true) {
+                            val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: break
+                            if (!ch.pressed) break
+                            ch.consume(); upd(ch.position)
+                        }
+                    }
+                }
+        ) {
+            drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+            val p = Offset(sat * size.width, (1f - v) * size.height)
+            drawCircle(Color.Black.copy(alpha = 0.5f), 13.dp.toPx(), p, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
+            drawCircle(Color.White, 12.dp.toPx(), p, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+        }
+        Spacer(Modifier.height(12.dp))
+        val rainbow = remember { (0..6).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) } }
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(17.dp))
+                .pointerInput(Unit) {
+                    fun upd(o: Offset) { h = (o.x / size.width).coerceIn(0f, 1f) * 359.9f; emit() }
+                    awaitEachGesture {
+                        val d = awaitFirstDown(); d.consume(); upd(d.position)
+                        while (true) {
+                            val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: break
+                            if (!ch.pressed) break
+                            ch.consume(); upd(ch.position)
+                        }
+                    }
+                }
+        ) {
+            drawRect(Brush.horizontalGradient(rainbow))
+            val x = h / 360f * size.width
+            drawCircle(hueColor, size.height * 0.36f, Offset(x, size.height / 2))
+            drawCircle(Color.White, size.height * 0.40f, Offset(x, size.height / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(
     profile: String, onClose: () -> Unit, onAskCalendar: () -> Unit, onAskLocation: () -> Unit, onDefaultLauncher: () -> Unit, onResetOrbs: () -> Unit,
@@ -567,7 +636,14 @@ fun SettingsScreen(
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Accents.forEachIndexed { i, c -> Pill(AccentNames[i], s.accent == i, c) { Store.update { it.copy(accent = i) } } }
+                            Pill("Vlastná", s.accent == CUSTOM_ACCENT, Color(s.customAccent)) { Store.update { it.copy(accent = CUSTOM_ACCENT) } }
                         }
+                        if (s.accent == CUSTOM_ACCENT) {
+                            Spacer(Modifier.height(10.dp))
+                            ColorPicker(Color(s.customAccent)) { c -> Store.update { it.copy(customAccent = c.toArgb()) } }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        SliderRow("Sila osvetlenia farbou", s.glow, 0f..3f, "${(s.glow * 100).toInt()} %") { v -> Store.update { it.copy(glow = v) } }
                         Spacer(Modifier.height(14.dp))
                         T("Stredové jadro", 14.sp, H.Text, Modifier.padding(start = 6.dp))
                         Spacer(Modifier.height(8.dp))

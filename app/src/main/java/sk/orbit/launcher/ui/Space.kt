@@ -54,7 +54,7 @@ private class Stars(n: Int, seed: Int) {
 
 /** Tmavé pozadie s blikajúcimi hviezdami, hmlovinou a plávajúcimi svetielkami. */
 @Composable
-fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Modifier) {
+fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Modifier, glow: Float = 1f) {
     val stars = remember(amount) { Stars((260 * amount).toInt().coerceAtLeast(40), 7) }
     Canvas(modifier) {
         val t = time.floatValue
@@ -63,9 +63,9 @@ fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Mo
         drawRect(Brush.verticalGradient(listOf(H.Bg, H.Bg2, H.Bg)))
         // hmlovina
         // hmlovina – kreslí sa cez celú plochu (bez ostrého okraja)
-        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.08f), Color.Transparent), Offset(w * 0.5f, h * 0.5f), maxOf(w, h) * 0.6f))
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = (0.08f * glow).coerceIn(0f, 1f)), Color.Transparent), Offset(w * 0.5f, h * 0.5f), maxOf(w, h) * (0.6f + 0.1f * glow)))
         drawRect(Brush.radialGradient(listOf(H.Purple.copy(alpha = 0.05f), Color.Transparent), Offset(w * 0.18f, h * 0.2f), maxOf(w, h) * 0.4f))
-        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.05f), Color.Transparent), Offset(w * 0.85f, h * 0.85f), maxOf(w, h) * 0.4f))
+        drawRect(Brush.radialGradient(listOf(accent.copy(alpha = (0.05f * glow).coerceIn(0f, 1f)), Color.Transparent), Offset(w * 0.85f, h * 0.85f), maxOf(w, h) * 0.4f))
         // hviezdy
         val counts = IntArray(4)
         for (i in stars.x.indices) {

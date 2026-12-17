@@ -519,7 +519,9 @@ fun OrbitArea(
         sphere.project(c, R, d)
 
         // jemná hmlovina vo vnútri gule (bez obrysu)
-        drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = 0.03f), acc.copy(alpha = 0.06f), acc.copy(alpha = 0.10f), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
+        val gl = s.glow
+        if (gl > 1f) drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = (0.10f * (gl - 1f)).coerceAtMost(0.4f)), acc.copy(alpha = (0.04f * (gl - 1f)).coerceAtMost(0.2f)), Color.Transparent), c, R * 1.7f), R * 1.7f, c)
+        if (gl > 0f) drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = (0.03f * gl).coerceAtMost(1f)), acc.copy(alpha = (0.06f * gl).coerceAtMost(1f)), acc.copy(alpha = (0.10f * gl).coerceAtMost(1f)), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
         // drôtený model gule (rovník + poludníky)
         val a = FloatArray(3); val b = FloatArray(3)
         for (ring in 0 until 3) {

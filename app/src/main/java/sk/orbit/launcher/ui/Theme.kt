@@ -58,6 +58,10 @@ val Accents = listOf(
 )
 val AccentNames = listOf("Tyrkys", "Modrá", "Fialová", "Oranžová", "Zelená", "Červená", "Žltá")
 
+const val CUSTOM_ACCENT = 100
+fun themeAccent(s: sk.orbit.launcher.data.Settings): Color =
+    if (s.accent == CUSTOM_ACCENT) Color(s.customAccent) else Accents.getOrElse(s.accent) { Accents[0] }
+
 val LocalAccent = compositionLocalOf { Accents[0] }
 
 fun accentOf(i: Int, global: Color): Color = if (i in Accents.indices) Accents[i] else global

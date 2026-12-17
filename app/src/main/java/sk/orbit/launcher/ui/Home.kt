@@ -141,7 +141,7 @@ fun OrbitRoot() {
     val events by Agenda.events.collectAsState()
     val layouts by Store.layouts.collectAsState()
     var editMode by remember { mutableStateOf(false) }
-    val acc = Accents.getOrElse(s.accent) { Accents[0] }
+    val acc = themeAccent(s)
 
     // ---------- čas animácií (beží len keď je launcher viditeľný) ----------
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -285,7 +285,7 @@ fun OrbitRoot() {
                 val panelWin = if (inner) minOf(fullW, if (landscape) 640.dp else 560.dp) else fullW
                 val panelHin = if (inner) fullH * (2f / 3f) else fullH
                 heightPx = with(LocalDensity.current) { panelHin.toPx() }
-                SpaceBackground(time, acc, s.particles, Modifier.fillMaxSize())
+                SpaceBackground(time, acc, s.particles, Modifier.fillMaxSize(), s.glow)
 
                 // ----- plocha -----
                 Box(
