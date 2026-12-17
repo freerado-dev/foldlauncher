@@ -180,7 +180,7 @@ fun AppDrawer(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xE6041013), Color(0xF0020809))))
+            .background(Brush.verticalGradient(listOf(tint(Color(0xE6041013)), tint(Color(0xF0020809)))))
             .glass(acc, 28.dp, 1.1f)
             .then(if (full) Modifier.statusBarsPadding() else Modifier),
     ) {
@@ -189,7 +189,7 @@ fun AppDrawer(
         }
         Row(Modifier.fillMaxWidth().then(headerDrag).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(25.dp)).background(Color(0x33103236))
+                Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(25.dp)).background(tint(Color(0x33103236)))
                     .border(1.dp, acc.copy(alpha = 0.3f), RoundedCornerShape(25.dp)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

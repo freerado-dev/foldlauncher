@@ -117,7 +117,7 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
             }
             // presun – chyť stred
             Row(
-                Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp)).background(Color(0xCC020809))
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp)).background(tint(Color(0xCC020809)))
                     .border(1.dp, acc.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                     .pointerInput(Unit) {
                         detectDragGestures(onDragEnd = { commit() }, onDragCancel = { lx = null; ly = null }) { ch, d ->
@@ -198,7 +198,7 @@ fun WidgetPicker(onDismiss: () -> Unit, onPick: (AppWidgetProviderInfo) -> Unit)
                 val dens = ctx.resources.displayMetrics.density
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp))
-                        .background(Color(0x22103236)).clickable { onPick(info) }.padding(10.dp)
+                        .background(tint(Color(0x22103236))).clickable { onPick(info) }.padding(10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(30.dp)) { icon?.let { Image(it, null, Modifier.fillMaxSize()) } }

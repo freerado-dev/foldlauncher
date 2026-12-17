@@ -127,7 +127,7 @@ fun ResizeBox(
                 ) { ch, d -> ch.consume(); liveX = (liveX ?: xDp) + d.x / density }
             } else Modifier
             Row(
-                Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp)).background(Color(0xCC020809))
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp)).background(tint(Color(0xCC020809)))
                     .then(if (movable) Modifier.border(1.dp, acc.copy(alpha = 0.7f), RoundedCornerShape(10.dp)) else Modifier)
                     .then(moveMod)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -226,7 +226,7 @@ fun EditToolbar(s: Settings, profile: String, lay: Layout, modifier: Modifier, o
     Column(
         modifier.offset { androidx.compose.ui.unit.IntOffset(off.x.roundToInt(), off.y.roundToInt()) }
             .widthIn(max = 560.dp).fillMaxWidth()
-            .background(Color(0xEB051113), RoundedCornerShape(22.dp)).glass(acc, 22.dp)
+            .background(tint(Color(0xEB051113)), RoundedCornerShape(22.dp)).glass(acc, 22.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) {

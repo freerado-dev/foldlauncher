@@ -623,7 +623,7 @@ fun OrbitArea(
                 // krátky text poslednej notifikácie pod orbom
                 if (line != null) {
                     val tl = Offset(p.x - line.size.width / 2f, p.y + rr + 4f * dp)
-                    drawRoundRect(Color(0xB0020809).copy(alpha = 0.7f * la), Offset(tl.x - 6f * dp, tl.y - 2f * dp),
+                    drawRoundRect(tint(Color(0xB0020809)).copy(alpha = 0.7f * la), Offset(tl.x - 6f * dp, tl.y - 2f * dp),
                         Size(line.size.width + 12f * dp, line.size.height + 4f * dp), androidx.compose.ui.geometry.CornerRadius(8f * dp))
                     drawText(line, topLeft = tl, alpha = la)
                 }
@@ -662,7 +662,7 @@ fun FolderWindow(
     val st by sk.orbit.launcher.data.Store.settings.collectAsState()
     Column(
         modifier
-            .background(Color(0xC0030A0C), RoundedCornerShape(26.dp))
+            .background(tint(Color(0xC0030A0C)), RoundedCornerShape(26.dp))
             .glass(acc, 26.dp, 1.2f)
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
@@ -793,7 +793,7 @@ fun NotifWindow(time: FloatState, speed: Float, modifier: Modifier, onClose: () 
     val st by sk.orbit.launcher.data.Store.settings.collectAsState()
     Column(
         modifier
-            .background(Color(0xC0030A0C), RoundedCornerShape(26.dp))
+            .background(tint(Color(0xC0030A0C)), RoundedCornerShape(26.dp))
             .glass(acc, 26.dp, 1.2f)
             .pointerInput(Unit) { detectTapGestures { } },
     ) {

@@ -158,7 +158,7 @@ fun InfoCard(icon: androidx.compose.ui.graphics.vector.ImageVector, lead: String
             .fillMaxWidth()
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (hot) H.Orange.copy(alpha = 0.10f) else Color(0x22103236))
+            .background(if (hot) H.Orange.copy(alpha = 0.10f) else tint(Color(0x22103236)))
             .border(1.dp, col.copy(alpha = if (hot) 0.5f else 0.14f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(10.dp),
@@ -343,7 +343,7 @@ fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, 
         var text by remember(note) { mutableStateOf(note) }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 170.dp)
-                .clip(RoundedCornerShape(14.dp)).background(Color(0x22103236))
+                .clip(RoundedCornerShape(14.dp)).background(tint(Color(0x22103236)))
                 .border(1.dp, acc.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(10.dp)
         ) {
             if (text.isEmpty()) T("Napíš si poznámku…", 12.sp, H.Faint)
@@ -439,7 +439,7 @@ fun SearchPill(
 @Composable
 private fun Hint(key: String, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x33A9D6D2)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(tint(Color(0x33A9D6D2))).padding(horizontal = 6.dp, vertical = 2.dp)) {
             T(key, 10.sp, H.Text, weight = FontWeight.Medium)
         }
         Spacer(Modifier.width(5.dp))
@@ -537,7 +537,7 @@ fun PortraitTop(
 private fun WideChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val acc = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x33103236))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint(Color(0x33103236)))
             .border(1.dp, acc.copy(alpha = 0.18f), RoundedCornerShape(50)).clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,

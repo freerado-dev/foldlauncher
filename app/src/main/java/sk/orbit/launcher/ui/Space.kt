@@ -342,7 +342,7 @@ fun DrawScope.drawCoreRing(style: CoreStyle, t: Float, c: Offset, r: Float, acce
 fun DrawScope.drawOrbShell(c: Offset, r: Float, col: Color, style: Int, t: Float, folder: Boolean, press: Float) {
     val dp = density
     drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.28f), Color.Transparent), c, r * 1.25f), r * 1.25f, c)
-    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.16f + 0.15f * press), Color(0x8806161A), col.copy(alpha = 0.10f)), c, r), r, c)
+    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.16f + 0.15f * press), tint(Color(0x8806161A)), col.copy(alpha = 0.10f)), c, r), r, c)
     drawCircle(col.copy(alpha = 0.6f), r - 0.7f * dp, c, style = Stroke(1.2f * dp))
     drawCircle(col.copy(alpha = 0.16f), r * 0.84f, c, style = Stroke(0.8f * dp))
     // odlesk

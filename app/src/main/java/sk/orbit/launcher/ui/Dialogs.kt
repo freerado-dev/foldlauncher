@@ -126,7 +126,7 @@ fun HoloDialog(onDismiss: () -> Unit, maxWidth: Dp = 460.dp, tall: Boolean = fal
                 .widthIn(max = maxWidth).fillMaxWidth()
                 .then(if (tall) Modifier.fillMaxHeight(0.88f) else Modifier)
                 .graphicsLayer { val k = 0.92f + 0.08f * a.value; scaleX = k; scaleY = k }
-                .background(Color(0xEB051113), RoundedCornerShape(24.dp))
+                .background(tint(Color(0xEB051113)), RoundedCornerShape(24.dp))
                 .glass(acc, 24.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(18.dp),
@@ -166,7 +166,7 @@ fun DialogTitle(text: String, sub: String? = null, iconKey: String? = null) {
 fun GlassField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     val acc = LocalAccent.current
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x33103236))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint(Color(0x33103236)))
             .border(1.dp, acc.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (value.isEmpty()) T(hint, 14.sp, H.Faint)
@@ -180,7 +180,7 @@ fun Pill(text: String, selected: Boolean, color: Color? = null, onClick: () -> U
     val acc = LocalAccent.current
     val c = color ?: acc
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(if (selected) c.copy(alpha = 0.22f) else Color(0x22103236))
+        Modifier.clip(RoundedCornerShape(50)).background(if (selected) c.copy(alpha = 0.22f) else tint(Color(0x22103236)))
             .border(1.dp, c.copy(alpha = if (selected) 0.8f else 0.2f), RoundedCornerShape(50))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -483,7 +483,7 @@ internal fun Toggle(title: String, sub: String? = null, value: Boolean, onChange
             value, onChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = H.Bg, checkedTrackColor = acc, uncheckedThumbColor = H.Dim,
-                uncheckedTrackColor = Color(0x33103236), uncheckedBorderColor = acc.copy(alpha = 0.3f),
+                uncheckedTrackColor = tint(Color(0x33103236)), uncheckedBorderColor = acc.copy(alpha = 0.3f),
             ),
         )
     }
@@ -601,8 +601,8 @@ fun SettingsScreen(
         "perm" -> "Povolenia"; "backup" -> "Záloha"; "about" -> "Launcher"; else -> "Nastavenia"
     }
     BackHandler { if (page != null) page = null else onClose() }
-    Box(Modifier.fillMaxSize().background(Color(0xE0020809)).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxSize().background(Color(0xCC051113), RoundedCornerShape(26.dp)).glass(acc, 26.dp)) {
+    Box(Modifier.fillMaxSize().background(tint(Color(0xE0020809))).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxSize().background(tint(Color(0xCC051113)), RoundedCornerShape(26.dp)).glass(acc, 26.dp)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("Späť", Icons.AutoMirrored.Filled.ArrowBack) { if (page != null) page = null else onClose() }
                 Spacer(Modifier.width(14.dp))
@@ -849,7 +849,7 @@ private fun CorePicker(onDismiss: () -> Unit) {
 private fun SettingsCategory(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
     val acc = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x22103236))
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(tint(Color(0x22103236)))
             .border(1.dp, acc.copy(alpha = 0.14f), RoundedCornerShape(18.dp)).clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

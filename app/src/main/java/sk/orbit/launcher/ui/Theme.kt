@@ -41,12 +41,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Farby – tmavé pozadie, tyrkysové žiarenie, jemné sklo. */
+/** Aktuálna farba témy – podľa nej sa prefarbuje sklo, pozadia aj texty. */
+val themeTintState = androidx.compose.runtime.mutableStateOf(Color(0xFF4FF0E6))
+private val tintCache = HashMap<Long, Color>()
+private var tintFor: Color = Color.Unspecified
+
+/** Prefarbí pôvodnú tyrkysovú farbu na odtieň aktuálnej farby témy (zachová jas a priehľadnosť). */
+fun tint(c: Color): Color {
+    val a = themeTintState.value
+    if (a != tintFor) { tintCache.clear(); tintFor = a }
+    val key = c.value.toLong()
+    return tintCache.getOrPut(key) {
+        val ah = FloatArray(3); android.graphics.Color.colorToHSV(a.toArgbI(), ah)
+        val ch = FloatArray(3); android.graphics.Color.colorToHSV(c.toArgbI(), ch)
+        ch[0] = ah[0]
+        ch[1] = (ch[1] * (ah[1] / 0.67f)).coerceIn(0f, 1f)
+        Color(android.graphics.Color.HSVToColor((c.alpha * 255).toInt(), ch))
+    }
+}
+private fun Color.toArgbI(): Int = android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
+/** Farby – tmavé pozadie, žiarenie vo farbe témy, jemné sklo. */
 object H {
-    val Bg = Color(0xFF02080B)
-    val Bg2 = Color(0xFF051519)
-    val Text = Color(0xFFDDF6F3)
-    val Dim = Color(0xB0A9D6D2)
-    val Faint = Color(0x667FB8B3)
+    val Bg get() = tint(Color(0xFF02080B))
+    val Bg2 get() = tint(Color(0xFF051519))
+    val Text get() = tint(Color(0xFFDDF6F3))
+    val Dim get() = tint(Color(0xB0A9D6D2))
+    val Faint get() = tint(Color(0x667FB8B3))
     val Orange = Color(0xFFFFB061)
     val Purple = Color(0xFFB98CFF)
     val Red = Color(0xFFFF6B7A)
@@ -72,7 +93,7 @@ fun Modifier.glass(accent: Color, radius: Dp = 22.dp, strength: Float = 1f): Mod
         val r = radius.toPx()
         drawRect(
             Brush.verticalGradient(
-                listOf(Color(0xFF0E2E33).copy(alpha = 0.46f * strength), Color(0xFF061719).copy(alpha = 0.34f * strength), Color(0xFF0A2428).copy(alpha = 0.40f * strength))
+                listOf(tint(Color(0xFF0E2E33)).copy(alpha = 0.46f * strength), tint(Color(0xFF061719)).copy(alpha = 0.34f * strength), tint(Color(0xFF0A2428)).copy(alpha = 0.40f * strength))
             )
         )
         drawContent()
@@ -114,7 +135,7 @@ fun Chip(text: String, icon: ImageVector? = null, dot: Color? = null, onClick: (
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0x33103236))
+            .background(tint(Color(0x33103236)))
             .border(1.dp, acc.copy(alpha = 0.18f), RoundedCornerShape(50))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -139,7 +160,7 @@ fun GlassButton(text: String, icon: ImageVector? = null, primary: Boolean = fals
     Row(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (primary) acc.copy(alpha = 0.22f) else Color(0x33103236))
+            .background(if (primary) acc.copy(alpha = 0.22f) else tint(Color(0x33103236)))
             .border(1.dp, acc.copy(alpha = if (primary) 0.6f else 0.22f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),

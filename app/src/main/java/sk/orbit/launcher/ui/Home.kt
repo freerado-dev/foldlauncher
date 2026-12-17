@@ -142,6 +142,7 @@ fun OrbitRoot() {
     val layouts by Store.layouts.collectAsState()
     var editMode by remember { mutableStateOf(false) }
     val acc = themeAccent(s)
+    androidx.compose.runtime.SideEffect { themeTintState.value = acc }
 
     // ---------- čas animácií (beží len keď je launcher viditeľný) ----------
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -452,7 +453,7 @@ private fun CenterStage(
             // úchyt na presun celej gule – zvlášť pre každý displej a orientáciu
             Row(
                 Modifier.align(Alignment.Center).offset(ox.dp, oy.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(Color(0xDD020809))
+                    .clip(RoundedCornerShape(14.dp)).background(tint(Color(0xDD020809)))
                     .border(1.5.dp, acc, RoundedCornerShape(14.dp))
                     .pointerInput(Unit) {
                         detectDragGestures(
