@@ -177,17 +177,8 @@ fun AppDrawer(
         )
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(tint(Color(0xE6041013)), tint(Color(0xF0020809)))))
-            .glass(acc, 28.dp, 1.1f)
-            .then(if (full) Modifier.statusBarsPadding() else Modifier),
-    ) {
-        Box(Modifier.fillMaxWidth().then(headerDrag).padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(acc.copy(alpha = 0.5f)))
-        }
-        Row(Modifier.fillMaxWidth().then(headerDrag).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val searchRow: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().then(if (s.drawerSearchBottom) Modifier else headerDrag).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(25.dp)).background(tint(Color(0x33103236)))
                     .border(1.dp, acc.copy(alpha = 0.3f), RoundedCornerShape(25.dp)).padding(horizontal = 14.dp),
@@ -219,13 +210,28 @@ fun AppDrawer(
                 modifier = Modifier.size(42.dp).clip(CircleShape).combinedClickable(onClick = onSettings).padding(10.dp))
         }
 
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(tint(Color(0xE6041013)), tint(Color(0xF0020809)))))
+            .glass(acc, 28.dp, 1.1f)
+            .then(if (full) Modifier.statusBarsPadding() else Modifier)
+            .then(if (s.drawerSearchBottom) Modifier.imePadding() else Modifier),
+    ) {
+        Box(Modifier.fillMaxWidth().then(headerDrag).padding(top = 10.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(acc.copy(alpha = 0.5f)))
+        }
+        if (!s.drawerSearchBottom) searchRow()
+
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val list = s.drawerStyle == DrawerStyle.LIST
             val showBar = s.alphabet && query.isBlank() && letters.size > 1 && s.drawerSort == DrawerSort.ALPHA
             LazyVerticalGrid(
                 columns = if (list) GridCells.Adaptive(320.dp) else GridCells.Adaptive((s.drawerIconSize + 44f).dp),
                 state = grid,
-                modifier = Modifier.fillMaxSize().imePadding().nestedScroll(pull),
+                modifier = Modifier.fillMaxSize().then(if (s.drawerSearchBottom) Modifier else Modifier.imePadding()).nestedScroll(pull),
                 contentPadding = PaddingValues(start = 8.dp, end = if (showBar) 40.dp else 8.dp, bottom = 24.dp),
             ) {
                 if (s.drawerRecent && query.isBlank() && recentApps.isNotEmpty()) {
@@ -264,7 +270,7 @@ fun AppDrawer(
                         T("Hľadať „$query“ na webe", 14.sp, H.Text)
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.navigationBarsPadding()) }
+                if (!s.drawerSearchBottom) item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.navigationBarsPadding()) }
             }
             if (showBar) {
                 var leftActive by remember { mutableIntStateOf(-1) }
@@ -281,6 +287,7 @@ fun AppDrawer(
                 }
             }
         }
+        if (s.drawerSearchBottom) Box(Modifier.navigationBarsPadding()) { searchRow() }
     }
 }
 

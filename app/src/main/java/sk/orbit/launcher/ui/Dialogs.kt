@@ -723,6 +723,7 @@ fun SettingsScreen(
                         Toggle("Aplikácie pracovného profilu", null, s.showWork) { v -> Store.update { it.copy(showWork = v) } }
                         Toggle("Abecedný posuvník", "S vlnou písmen; ovládať sa dá aj z ľavého okraja", s.alphabet) { v -> Store.update { it.copy(alphabet = v) } }
                         Toggle("Hneď zobraziť klávesnicu", null, s.autoKeyboard) { v -> Store.update { it.copy(autoKeyboard = v) } }
+                        Toggle("Vyhľadávanie dole", "Lišta na hľadanie a ikona nastavení v spodnej časti zoznamu aplikácií", s.drawerSearchBottom) { v -> Store.update { it.copy(drawerSearchBottom = v) } }
                         SliderRow("Veľkosť ikon", s.drawerIconSize, 28f..64f, "${s.drawerIconSize.toInt()} dp") { v -> Store.update { it.copy(drawerIconSize = Math.round(v).toFloat()) } }
                         MenuRow(Icons.Filled.VisibilityOff, "Skryté aplikácie (${s.hidden.size})") { showHidden = true }
 
