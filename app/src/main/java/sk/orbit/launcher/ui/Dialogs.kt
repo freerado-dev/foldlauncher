@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -269,6 +270,9 @@ fun AppMenu(
             MenuRow(Icons.Filled.Edit, "Premenovať", onClick = onRename)
             MenuRow(Icons.Filled.VisibilityOff, "Skryť zo zoznamu", onClick = onHide)
             MenuRow(Icons.Filled.Info, "Informácie o aplikácii", onClick = onInfo)
+            if (a != null) MenuRow(Icons.Filled.SystemUpdate,
+                if (sk.orbit.launcher.data.Updates.state.collectAsState().value.containsKey(a.pkg)) "Aktualizovať (nová verzia)" else "Otvoriť v obchode (aktualizovať)",
+                onClick = { sk.orbit.launcher.data.Updates.open(ctx, a.pkg); onDismiss() })
             MenuRow(Icons.Filled.DeleteForever, "Odinštalovať", danger = true, onClick = onUninstall)
         }
     }
@@ -723,6 +727,8 @@ fun SettingsScreen(
                         Toggle("Aplikácie pracovného profilu", null, s.showWork) { v -> Store.update { it.copy(showWork = v) } }
                         Toggle("Abecedný posuvník", "S vlnou písmen; ovládať sa dá aj z ľavého okraja", s.alphabet) { v -> Store.update { it.copy(alphabet = v) } }
                         Toggle("Hneď zobraziť klávesnicu", null, s.autoKeyboard) { v -> Store.update { it.copy(autoKeyboard = v) } }
+                        Toggle("Značka aktualizácie pri ikonách", "Zelená šípka pri aplikácii, ktorej aktualizáciu ohlásil Obchod Play alebo Galaxy Store (potrebuje prístup k notifikáciám a zapnuté notifikácie o aktualizáciách v Obchode). Ťuknutím sa otvorí obchod.", s.updateMarks) { v -> Store.update { it.copy(updateMarks = v) } }
+                        if (s.updateMarks) MenuRow(Icons.Filled.SystemUpdate, "Otvoriť všetky aktualizácie v Obchode Play", onClick = { sk.orbit.launcher.data.Updates.openAll(bctx) })
                         Toggle("Vyhľadávanie dole", "Lišta na hľadanie a ikona nastavení v spodnej časti zoznamu aplikácií", s.drawerSearchBottom) { v -> Store.update { it.copy(drawerSearchBottom = v) } }
                         SliderRow("Veľkosť ikon", s.drawerIconSize, 28f..64f, "${s.drawerIconSize.toInt()} dp") { v -> Store.update { it.copy(drawerIconSize = Math.round(v).toFloat()) } }
                         MenuRow(Icons.Filled.VisibilityOff, "Skryté aplikácie (${s.hidden.size})") { showHidden = true }

@@ -97,6 +97,7 @@ class BadgeService : NotificationListenerService() {
 
     private fun refreshUnsafe() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return
+        runCatching { Updates.scan(this, list) }
         val out = HashMap<String, NotifInfo>()
         val shown = list.filter { !it.isOngoing && it.packageName != packageName }
         Badges.items.value = shown

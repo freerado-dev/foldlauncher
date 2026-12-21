@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -304,6 +305,9 @@ fun AppIcon(a: AppInfo, sizeDp: Float, s: Settings) {
 private fun DrawerEntry(e: Entry, s: Settings, list: Boolean, letter: String?, firstLetter: String?, n: sk.orbit.launcher.data.NotifInfo?, onClick: () -> Unit, onLong: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val acc = LocalAccent.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val updates by sk.orbit.launcher.data.Updates.state.collectAsState()
+    val upd = s.updateMarks && updates.containsKey(e.app.pkg)
     val mod = Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(
         onClick = onClick,
         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLong() },
@@ -319,6 +323,7 @@ private fun DrawerEntry(e: Entry, s: Settings, list: Boolean, letter: String?, f
             Box {
                 AppIcon(e.app, s.drawerIconSize, s)
                 if (s.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp))
+                if (upd) UpdateMark(Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp)) { sk.orbit.launcher.data.Updates.open(ctx, e.app.pkg) }
             }
             Spacer(Modifier.width(14.dp))
             Column {
@@ -332,12 +337,23 @@ private fun DrawerEntry(e: Entry, s: Settings, list: Boolean, letter: String?, f
             Box {
                 AppIcon(e.app, s.drawerIconSize, s)
                 if (s.badges && n != null) BadgeMark(n.count, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp))
+                if (upd) UpdateMark(Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 4.dp)) { sk.orbit.launcher.data.Updates.open(ctx, e.app.pkg) }
             }
             Spacer(Modifier.height(4.dp))
             Text(e.label, color = H.Text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp))
         }
     }
+}
+
+/** Malá značka aktualizácie pri ikone – ťuknutím sa otvorí aplikácia v obchode. */
+@Composable
+private fun UpdateMark(modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.size(22.dp).clip(CircleShape).background(Color(0xFF34C759)).border(1.5.dp, Color(0xFF0B1A12), CircleShape)
+            .combinedClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.ArrowUpward, "Aktualizovať", tint = Color.White, modifier = Modifier.size(14.dp)) }
 }
 
 /** Neviditeľný pás vľavo – posúvanie abecedy ľavou rukou. */

@@ -104,6 +104,7 @@ object Apps {
         Handler(Looper.getMainLooper()).post {
             list.value = out
             loaded.value = true
+            runCatching { Updates.load(ctx); Updates.prune(ctx) }
             if (Store.settings.value.presetV < 1) applyPreset(out)
             else if (!Store.settings.value.initialized) createDefaults(out)
         }

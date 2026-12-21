@@ -105,6 +105,7 @@ data class Settings(
     val alphabet: Boolean = true,
     val autoKeyboard: Boolean = true,
     val drawerSearchBottom: Boolean = true,
+    val updateMarks: Boolean = true,
     val drawerIconSize: Float = 40f,
     val drawerRecent: Boolean = true,
     val showWork: Boolean = true,
@@ -314,7 +315,7 @@ object Store {
         .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("pullDownNotif", s.pullDownNotif).put("coreAction", s.coreAction).put("lineStrength", s.lineStrength.toDouble())
         .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("notifTextOrb", s.notifTextOrb).put("headphoneOrb", s.headphoneOrb).put("notifOrb", s.notifOrb).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
-        .put("autoKeyboard", s.autoKeyboard).put("drawerSearchBottom", s.drawerSearchBottom).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
+        .put("autoKeyboard", s.autoKeyboard).put("drawerSearchBottom", s.drawerSearchBottom).put("updateMarks", s.updateMarks).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
         .put("renames", JSONObject().also { o -> s.renames.forEach { (k, v) -> o.put(k, v) } })
 
@@ -381,6 +382,7 @@ object Store {
             alphabet = j.optBoolean("alphabet", d.alphabet),
             autoKeyboard = j.optBoolean("autoKeyboard", d.autoKeyboard),
             drawerSearchBottom = j.optBoolean("drawerSearchBottom", d.drawerSearchBottom),
+            updateMarks = j.optBoolean("updateMarks", d.updateMarks),
             drawerIconSize = j.optDouble("drawerIconSize", d.drawerIconSize.toDouble()).toFloat(),
             drawerRecent = j.optBoolean("drawerRecent", d.drawerRecent),
             showWork = j.optBoolean("showWork", d.showWork),
