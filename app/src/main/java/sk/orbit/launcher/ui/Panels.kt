@@ -266,8 +266,9 @@ fun TopBar(s: Settings, d: PanelData, time: FloatState, onSettings: () -> Unit, 
         Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Settings, "Nastavenia", tint = H.Dim, modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { Sys.openClock(ctx) }.padding(horizontal = 4.dp), horizontalAlignment = Alignment.End) {
+        // hodiny v lište len vtedy, keď ich neukazuje ľavý panel „Dnes“
+        if (!(s.leftPanel && s.lpClock)) Spacer(Modifier.width(10.dp))
+        if (!(s.leftPanel && s.lpClock)) Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { Sys.openClock(ctx) }.padding(horizontal = 4.dp), horizontalAlignment = Alignment.End) {
             Row(verticalAlignment = Alignment.Bottom) {
                 T(fmt(d.now, HM), 20.sp, H.Text, weight = FontWeight.Light)
                 if (s.seconds) T(fmt(d.now, DateTimeFormatter.ofPattern("ss")), 11.sp, H.Dim, Modifier.padding(start = 2.dp, bottom = 2.dp))
