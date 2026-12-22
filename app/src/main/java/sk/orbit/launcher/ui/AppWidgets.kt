@@ -88,9 +88,8 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
         Widgets.update(n)
     }
     val info = remember(item.id) { Widgets.info(item.id) }
-    // plochá téma: widget sedí vo vypuklom boxe ako vo feede Fold Launchera; roh boxu kopíruje roh widgetu
+    // plochá téma: vypuklý je priamo okraj widgetu – jeho veľkosť ani obsah sa nemenia
     val frame = if (s.flatWidgets) flatState.value else null
-    val pad = if (frame != null) 6f else 0f
     val ctx = LocalContext.current
     val corner = remember(ctx) {
         val sys = if (android.os.Build.VERSION.SDK_INT >= 31) runCatching {
@@ -98,7 +97,15 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
         }.getOrDefault(0f) else 0f
         if (sys > 0f) sys.coerceIn(12f, 32f) else 22f
     }
-    Box(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).then(if (frame != null && info != null) Modifier.raised(frame, (corner + pad).dp) else Modifier)) {
+    Box(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp)) {
+        if (frame != null && info != null) {
+            // systém necháva okolo obsahu widgetu vlastný okraj; box musí sedieť presne na obsahu
+            val dens = ctx.resources.displayMetrics.density
+            val own = remember(item.id) {
+                runCatching { android.appwidget.AppWidgetHostView.getDefaultPaddingForWidget(ctx, info.provider, null) }.getOrNull() ?: android.graphics.Rect()
+            }
+            Box(Modifier.fillMaxSize().padding((own.left / dens).dp, (own.top / dens).dp, (own.right / dens).dp, (own.bottom / dens).dp).raised(frame, corner.dp))
+        }
         if (info == null) {
             Box(Modifier.fillMaxSize().glass(acc, 18.dp).clickable { menu(cur) }, contentAlignment = Alignment.Center) {
                 T("Widget nie je dostupný – ťukni", 12.sp, H.Dim)
@@ -113,9 +120,9 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
                 update = { v ->
                     (v as? OrbitWidgetView)?.editing = edit
                     (v as? OrbitWidgetView)?.onLong = { menu(cur) }
-                    Widgets.applySize(v as android.appwidget.AppWidgetHostView, w - pad * 2, h - pad * 2)
+                    Widgets.applySize(v as android.appwidget.AppWidgetHostView, w, h)
                 },
-                modifier = Modifier.fillMaxSize().then(if (frame != null) Modifier.padding(pad.dp).clip(RoundedCornerShape(corner.dp)) else Modifier),
+                modifier = Modifier.fillMaxSize(),
             )
         }
         if (edit) {
