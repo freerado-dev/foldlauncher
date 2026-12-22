@@ -710,11 +710,7 @@ fun OrbitArea(
             drawGalaxy3D(galaxy, false, t, c, galR, acc)
         }
         var k = 0
-        // plochá téma: za jadro (a predné čiary) patria len zadné orby, ktoré jadro naozaj zakrýva;
-        // ostatné sa kreslia až nad čiarami, aby im čiary nešli cez ikony
-        fun behindCore(i: Int) = sphere.pz[i] < 0f && hypot(sphere.px[i] - c.x, sphere.py[i] - c.y) < coreR + sphere.pr[i]
-        if (fp != null) { for (j in 0 until n) if (behindCore(sphere.order[j])) drawOrb(sphere.order[j]) }
-        else while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
+        while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
         if (fp != null) {
             // jadro je v strede gule: zadné čiary a orby sú za ním, predné nad ním
             drawFlatCore(fp, s.core, t, c, coreR)
@@ -722,7 +718,7 @@ fun OrbitArea(
         } else if (galaxyOn) drawGalaxy3D(galaxy, true, t, c, galR, acc)
         // kruh hlasového asistenta – v strede, vždy čelom, len animovaný (neotáča sa s guľou)
         if (ringOn && fp == null) drawCoreRing(s.core, t, c, coreR, acc)
-        while (k < n) { val i = sphere.order[k++]; if (fp == null || !behindCore(i)) drawOrb(i) }
+        while (k < n) { drawOrb(sphere.order[k]); k++ }
     }
 }
 
