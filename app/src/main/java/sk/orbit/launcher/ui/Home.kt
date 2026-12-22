@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -580,6 +581,9 @@ private fun Overlays(
         is Ov.WidgetMenu -> HoloDialog(close, 380.dp) {
             DialogTitle(sk.orbit.launcher.data.Widgets.info(ov.item.id)?.loadLabel(ctx.packageManager) ?: "Widget", "Widget na ploche")
             MenuRow(androidx.compose.material.icons.Icons.Filled.OpenWith, "Presunúť a zmeniť veľkosť") { set(Ov.None); onEditLayout() }
+            MenuRow(androidx.compose.material.icons.Icons.Filled.Palette, if (ov.item.themed) "Vrátiť pôvodné pozadie widgetu" else "Pozadie podľa témy launchera") {
+                sk.orbit.launcher.data.Widgets.setThemed(ov.item.id, !ov.item.themed); set(Ov.None)
+            }
             MenuRow(androidx.compose.material.icons.Icons.Filled.Close, "Odstrániť widget", danger = true) {
                 sk.orbit.launcher.data.Widgets.remove(ov.item.id); set(Ov.None)
             }

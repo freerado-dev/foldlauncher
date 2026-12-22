@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -98,14 +99,20 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
         if (sys > 0f) sys.coerceIn(12f, 32f) else 22f
     }
     Box(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp)) {
-        if (frame != null && info != null) {
+        // pozadie podľa témy: vlastné pozadie widgetu sa odstráni a pod ním je box v štýle launchera
+        val themed = item.themed && info != null
+        if ((frame != null || themed) && info != null) {
             // systém necháva okolo obsahu widgetu vlastný okraj; box musí sedieť presne na obsahu
             val dens = ctx.resources.displayMetrics.density
             val own = remember(item.id) {
                 runCatching { android.appwidget.AppWidgetHostView.getDefaultPaddingForWidget(ctx, info.provider, null) }.getOrNull() ?: android.graphics.Rect()
             }
-            Box(Modifier.fillMaxSize().padding((own.left / dens).dp, (own.top / dens).dp, (own.right / dens).dp, (own.bottom / dens).dp).raised(frame, corner.dp))
+            Box(Modifier.fillMaxSize().padding((own.left / dens).dp, (own.top / dens).dp, (own.right / dens).dp, (own.bottom / dens).dp).then(
+                if (frame != null) Modifier.raised(frame, corner.dp)
+                else Modifier.background(tint(Color(0xC0030A0C)), RoundedCornerShape(corner.dp)).then(if (flatState.value == null) Modifier.glass(acc, corner.dp) else Modifier)
+            ))
         }
+        val wStyle = if (themed) sk.orbit.launcher.data.WidgetStyle(H.Bg.toArgb(), H.Text.toArgb()) else null
         if (info == null) {
             Box(Modifier.fillMaxSize().glass(acc, 18.dp).clickable { menu(cur) }, contentAlignment = Alignment.Center) {
                 T("Widget nie je dostupný – ťukni", 12.sp, H.Dim)
@@ -119,6 +126,7 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
                 },
                 update = { v ->
                     (v as? OrbitWidgetView)?.editing = edit
+                    (v as? OrbitWidgetView)?.style = wStyle
                     (v as? OrbitWidgetView)?.onLong = { menu(cur) }
                     Widgets.applySize(v as android.appwidget.AppWidgetHostView, w, h)
                 },
