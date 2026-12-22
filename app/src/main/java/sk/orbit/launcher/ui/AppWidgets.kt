@@ -88,7 +88,17 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
         Widgets.update(n)
     }
     val info = remember(item.id) { Widgets.info(item.id) }
-    Box(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp)) {
+    // plochá téma: widget sedí vo vypuklom boxe ako vo feede Fold Launchera; roh boxu kopíruje roh widgetu
+    val frame = if (s.flatWidgets) flatState.value else null
+    val pad = if (frame != null) 6f else 0f
+    val ctx = LocalContext.current
+    val corner = remember(ctx) {
+        val sys = if (android.os.Build.VERSION.SDK_INT >= 31) runCatching {
+            ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / ctx.resources.displayMetrics.density
+        }.getOrDefault(0f) else 0f
+        if (sys > 0f) sys.coerceIn(12f, 32f) else 22f
+    }
+    Box(Modifier.offset(x.dp, y.dp).size(w.dp, h.dp).then(if (frame != null && info != null) Modifier.raised(frame, (corner + pad).dp) else Modifier)) {
         if (info == null) {
             Box(Modifier.fillMaxSize().glass(acc, 18.dp).clickable { menu(cur) }, contentAlignment = Alignment.Center) {
                 T("Widget nie je dostupný – ťukni", 12.sp, H.Dim)
@@ -103,9 +113,9 @@ private fun FloatingWidget(item: WidgetItem, edit: Boolean, s: Settings, onMenu:
                 update = { v ->
                     (v as? OrbitWidgetView)?.editing = edit
                     (v as? OrbitWidgetView)?.onLong = { menu(cur) }
-                    Widgets.applySize(v as android.appwidget.AppWidgetHostView, w, h)
+                    Widgets.applySize(v as android.appwidget.AppWidgetHostView, w - pad * 2, h - pad * 2)
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(if (frame != null) Modifier.padding(pad.dp).clip(RoundedCornerShape(corner.dp)) else Modifier),
             )
         }
         if (edit) {

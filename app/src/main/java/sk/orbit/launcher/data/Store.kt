@@ -47,6 +47,8 @@ data class Settings(
     val flatRing: Boolean = false,
     val flatGrooves: Boolean = true,
     val homeRing: Float = 0f,
+    /** vystúpený rám okolo widgetov iných aplikácií (len plochá téma) */
+    val flatWidgets: Boolean = true,
     val accent: Int = 0,
     /** vlastná farba témy (ARGB), použije sa keď accent == CUSTOM_ACCENT */
     val customAccent: Int = 0xFF4FF0E6.toInt(),
@@ -312,7 +314,7 @@ object Store {
 
     private fun settingsJson(s: Settings) = JSONObject()
         .put("theme", s.theme.name).put("lastFlat", s.lastFlat.name).put("flatBg", s.flatBg).put("flatShade", s.flatShade.toDouble())
-        .put("flatDepth", s.flatDepth.toDouble()).put("flatRing", s.flatRing).put("flatGrooves", s.flatGrooves).put("homeRing", s.homeRing.toDouble())
+        .put("flatDepth", s.flatDepth.toDouble()).put("flatRing", s.flatRing).put("flatGrooves", s.flatGrooves).put("homeRing", s.homeRing.toDouble()).put("flatWidgets", s.flatWidgets)
         .put("accent", s.accent).put("customAccent", s.customAccent).put("glow", s.glow.toDouble()).put("core", s.core.name)
         .put("leftPanel", s.leftPanel).put("rightPanel", s.rightPanel)
         .put("topBar", s.topBar).put("topWidget", s.topWidget)
@@ -344,6 +346,7 @@ object Store {
             flatDepth = j.optDouble("flatDepth", 1.0).toFloat(),
             flatRing = j.optBoolean("flatRing", d.flatRing),
             flatGrooves = j.optBoolean("flatGrooves", d.flatGrooves),
+            flatWidgets = j.optBoolean("flatWidgets", d.flatWidgets),
             homeRing = j.optDouble("homeRing", 0.0).toFloat(),
             accent = j.optInt("accent", d.accent),
             customAccent = j.optInt("customAccent", d.customAccent),

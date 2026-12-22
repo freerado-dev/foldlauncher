@@ -878,6 +878,7 @@ private fun ThemePage(s: Settings) {
     Section("Orby")
     Toggle("Plochý kruh", "Orby idú v kruhu okolo stredu namiesto 3D gule", s.flatRing) { v -> Store.update { it.copy(flatRing = v) } }
     Toggle("Drážky dráhy", "Vytlačené čiary, po ktorých idú orby", s.flatGrooves) { v -> Store.update { it.copy(flatGrooves = v) } }
+    Toggle("Rám okolo widgetov", "Widgety iných aplikácií sú vo vypuklom boxe ako ostatné prvky", s.flatWidgets) { v -> Store.update { it.copy(flatWidgets = v) } }
     Toggle("Farebné ikony", "Vypnuté: ikony v jednej farbe orbu", !s.holoIcons) { v -> Store.update { it.copy(holoIcons = !v) } }
 }
 

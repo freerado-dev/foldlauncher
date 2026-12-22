@@ -164,7 +164,7 @@ fun InfoCard(icon: androidx.compose.ui.graphics.vector.ImageVector, lead: String
     ) {
         Icon(icon, null, tint = col, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        T(lead, 12.sp, if (hot) H.Orange else H.Dim, Modifier.width(46.dp), FontWeight.Medium)
+        T(lead, 12.sp, if (hot) H.Orange else H.Dim, Modifier.width(60.dp), FontWeight.Medium)
         Column(Modifier.weight(1f)) {
             T(title, 12.sp, H.Text, weight = FontWeight.Medium, lines = 2)
             if (sub.isNotBlank()) T(sub, 10.sp, if (hot) H.Orange.copy(alpha = 0.8f) else H.Dim)
