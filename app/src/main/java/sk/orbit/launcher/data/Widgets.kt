@@ -38,7 +38,8 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
     private val oldBg = java.util.WeakHashMap<android.view.View, android.graphics.drawable.Drawable>()
     private val oldAlpha = java.util.WeakHashMap<android.view.View, Float>()
     private val oldText = java.util.WeakHashMap<android.widget.TextView, android.content.res.ColorStateList>()
-    private val tinted = java.util.WeakHashMap<android.widget.ImageView, Boolean>()
+    /** pôvodný a náš farebný filter obrázka */
+    private val oldFilter = java.util.WeakHashMap<android.widget.ImageView, Pair<android.graphics.ColorFilter?, android.graphics.ColorFilter>>()
 
     override fun updateAppWidget(remoteViews: android.widget.RemoteViews?) {
         super.updateAppWidget(remoteViews)
@@ -55,8 +56,8 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
         oldBg.entries.toList().forEach { (v, d) -> v.background = d }
         oldAlpha.entries.toList().forEach { (v, a) -> v.alpha = a }
         oldText.entries.toList().forEach { (v, c) -> v.setTextColor(c) }
-        tinted.keys.toList().forEach { it.clearColorFilter() }
-        oldBg.clear(); oldAlpha.clear(); oldText.clear(); tinted.clear()
+        oldFilter.entries.toList().forEach { (v, p) -> v.colorFilter = p.first }
+        oldBg.clear(); oldAlpha.clear(); oldText.clear(); oldFilter.clear()
     }
 
     private fun restyle() {
@@ -94,7 +95,7 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
         val px = sample(w, h, draw) ?: return false
         val ref = px[SAMPLE * SAMPLE / 2 + SAMPLE / 2]
         if (ref ushr 24 < 20) return false
-        for (y in 4 until SAMPLE - 4) for (x in 4 until SAMPLE - 4) {
+        for (y in 8 until SAMPLE - 8) for (x in 8 until SAMPLE - 8) {
             val p = px[y * SAMPLE + x]
             for (s in intArrayOf(0, 8, 16, 24)) if (Math.abs((p shr s and 0xFF) - (ref shr s and 0xFF)) > 14) return false
         }
@@ -111,28 +112,60 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
         // vlastná karta alebo tlačidlo má svoje farby (priehľadný efekt ťuknutia nevadí)
         v.background?.let { bg ->
             val px = if (v.width > 0 && v.height > 0) sample(v.width, v.height) { bg.draw(it) } else null
-            if (px == null || px[SAMPLE * SAMPLE / 2 + SAMPLE / 2] ushr 24 > 40) return
+            if (px != null && px[SAMPLE * SAMPLE / 2 + SAMPLE / 2] ushr 24 > 40) return
         }
         when (v) {
             is android.widget.TextView -> if (contrast(v.currentTextColor or (0xFF shl 24), st.base) < 3.0) {
                 oldText[v] = v.textColors
                 v.setTextColor(st.text)
             }
-            is android.widget.ImageView -> {
-                if (v.width <= 0 || v.height <= 0 || v.alpha == 0f || v.drawable == null || v in tinted || v.colorFilter != null) return
-                val px = (sample(v.width, v.height) { v.draw(it) } ?: return).filter { it ushr 24 > 200 }
-                if (px.isEmpty()) return
-                val gray = px.all { p ->
-                    val r = p shr 16 and 0xFF; val g = p shr 8 and 0xFF; val b = p and 0xFF
-                    maxOf(r, g, b) - minOf(r, g, b) < 24
-                }
-                if (gray && px.all { contrast(it, st.base) < 2.5 }) { tinted[v] = true; v.setColorFilter(st.text, android.graphics.PorterDuff.Mode.SRC_IN) }
-            }
+            is android.widget.ImageView -> recolorImage(v, st)
             is android.view.ViewGroup -> for (i in 0 until v.childCount) recolor(v.getChildAt(i), st)
         }
     }
 
-    private companion object { const val SAMPLE = 24 }
+    /** Body obrázka – aj keď je v pamäti grafiky, odkiaľ sa bežne kresliť nedá. */
+    private fun imagePixels(v: android.widget.ImageView): IntArray? {
+        sample(v.width, v.height) { v.draw(it) }?.let { return it }
+        val b = (v.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return null
+        return runCatching {
+            val soft = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            val n = SAMPLE
+            val small = android.graphics.Bitmap.createScaledBitmap(soft, n, n, true)
+            IntArray(n * n).also { small.getPixels(it, 0, n, 0, 0, n, n) }
+        }.getOrNull()
+    }
+
+    /** Obrázok (logo, krúžok), ktorého sivé/biele/čierne časti na novom pozadí zanikajú. */
+    private fun recolorImage(v: android.widget.ImageView, st: WidgetStyle) {
+        if (v.width <= 0 || v.height <= 0 || v.alpha == 0f || v.drawable == null) return
+        val mine = oldFilter[v]
+        if (mine != null && v.colorFilter === mine.second) return
+        val px = (imagePixels(v) ?: return).filter { it ushr 24 > 40 }
+        if (px.isEmpty()) return
+        fun gray(p: Int): Boolean {
+            val r = p shr 16 and 0xFF; val g = p shr 8 and 0xFF; val b = p and 0xFF
+            return maxOf(r, g, b) - minOf(r, g, b) < 28
+        }
+        val lost = px.count { gray(it) && contrast(it or (0xFF shl 24), st.base) < 2.0 }
+        if (lost < px.size * 0.3f) return
+        val filter: android.graphics.ColorFilter = if (px.count { gray(it) } > px.size * 0.95f && lost > px.size * 0.8f && px.count { it ushr 24 > 200 } > px.size * 0.3f)
+            android.graphics.PorterDuffColorFilter(st.text, android.graphics.PorterDuff.Mode.SRC_IN)
+        else {
+            // otočí svetlosť, ale odtieň nechá: biela -> čierna, oranžová ostane oranžová, modrá modrá
+            val a = 1f / 3f; val b = -2f / 3f
+            android.graphics.ColorMatrixColorFilter(floatArrayOf(
+                a, b, b, 0f, 255f,
+                b, a, b, 0f, 255f,
+                b, b, a, 0f, 255f,
+                0f, 0f, 0f, 1f, 0f,
+            ))
+        }
+        oldFilter[v] = (if (mine != null) mine.first else v.colorFilter) to filter
+        v.colorFilter = filter
+    }
+
+    private companion object { const val SAMPLE = 48 }
 
     private var longFired = false
     private var downX = 0f
