@@ -587,7 +587,7 @@ fun OrbitArea(
         val a = FloatArray(3); val b = FloatArray(3)
         if (fp != null) {
             if (s.flatGrooves && ring) drawRingGroove(fp, c, R, 15f * dp)
-            else if (s.flatGrooves) drawGrooves(fp, sphere, c, R)
+            else if (s.flatGrooves) drawGrooves(fp, sphere, c, R, front = false)
         } else for (ring in 0 until 3) {
             val seg = 64
             for (k in 0 until seg) {
@@ -711,8 +711,11 @@ fun OrbitArea(
         }
         var k = 0
         while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
-        if (fp != null) drawFlatCore(fp, s.core, t, c, coreR)
-        else if (galaxyOn) drawGalaxy3D(galaxy, true, t, c, galR, acc)
+        if (fp != null) {
+            // jadro je v strede gule: zadné čiary a orby sú za ním, predné nad ním
+            drawFlatCore(fp, s.core, t, c, coreR)
+            if (s.flatGrooves && !ring) drawGrooves(fp, sphere, c, R, front = true)
+        } else if (galaxyOn) drawGalaxy3D(galaxy, true, t, c, galR, acc)
         // kruh hlasového asistenta – v strede, vždy čelom, len animovaný (neotáča sa s guľou)
         if (ringOn && fp == null) drawCoreRing(s.core, t, c, coreR, acc)
         while (k < n) { drawOrb(sphere.order[k]); k++ }

@@ -227,8 +227,8 @@ private fun diag(c: Offset, r: Float, a: Color, b: Color): Brush {
         start = c - Offset(q, q), end = c + Offset(q, q))
 }
 
-/** Dráhy gule ako jemne vytlačené drážky. */
-fun DrawScope.drawGrooves(p: FlatPal, sphere: Sphere, c: Offset, R: Float) {
+/** Dráhy gule ako jemne vytlačené drážky; front = len predná polovica (nad jadrom), inak len zadná (za ním). */
+fun DrawScope.drawGrooves(p: FlatPal, sphere: Sphere, c: Offset, R: Float, front: Boolean) {
     val seg = 64
     val a = FloatArray(3)
     val x = FloatArray(seg + 1); val y = FloatArray(seg + 1); val z = FloatArray(seg + 1)
@@ -241,10 +241,14 @@ fun DrawScope.drawGrooves(p: FlatPal, sphere: Sphere, c: Offset, R: Float) {
                 1 -> sphere.tx(cos(u), sin(u), 0f, a)
                 else -> sphere.tx(0f, sin(u), cos(u), a)
             }
-            x[k] = c.x + a[0] * R; y[k] = c.y + a[1] * R; z[k] = (a[2] + 1f) / 2f
+            z[k] = (a[2] + 1f) / 2f
+            // rovnaká perspektíva ako orby, aby čiary išli presne cez ich stredy
+            val persp = 0.86f + 0.14f * z[k]
+            x[k] = c.x + a[0] * R * persp; y[k] = c.y + a[1] * R * persp
         }
         for (pass in 0..1) for (k in 0 until seg) {
             val f = (z[k] + z[k + 1]) / 2f
+            if ((f >= 0.5f) != front) continue
             val w = (1.2f + 1f * f) * density
             val s = if (pass == 0) o else 0f
             // nepriehľadné farby, aby sa v spojoch úsekov netvorili bodky
