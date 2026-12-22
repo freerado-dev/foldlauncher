@@ -107,7 +107,12 @@ private fun onCoreHitCenter(p: Offset, geo: FloatArray) = hypot(p.x - geo[0], p.
 /** Prístup k aktuálnej guli (uloženie východzej polohy, návrat po stlačení Domov). */
 object SphereBus {
     @Volatile var current: Sphere? = null
-    fun pose(): List<Float>? = current?.m?.toList()
+    /** Uloží aktuálnu polohu (guľa aj plochý kruh) ako východziu. */
+    fun saveHome() {
+        val sp = current ?: return
+        val cx = sp.ringAngle
+        sk.orbit.launcher.data.Store.update { it.copy(homePose = sp.m.toList(), homeRing = if (sp.ringMode) cx else it.homeRing, homePoseOn = true) }
+    }
     fun goHome() { current?.homeNow = true }
 }
 
@@ -117,6 +122,11 @@ class Sphere {
     var wx = 0f   // uhlová rýchlosť okolo osi X (rad/s)
     var wy = 0f   // okolo osi Y
     var touching = false
+    /** Plochý kruh: orby idú v jednej rovine okolo stredu. */
+    var ringMode = false
+    var ringAngle = 0f
+    var ringTarget = 0f
+    private var wz = 0f
     private var lastT = -1f
     private var steps = 0
 
@@ -250,6 +260,21 @@ class Sphere {
         val dt = (t - lastT).coerceAtMost(0.05f)
         lastT = t
         if (touching) { idleSince = t; homeNow = false; return }
+        if (ringMode) {
+            if (target != null) {
+                if (!homeNow && t - idleSince <= 2.5f) { wz *= exp(-dt * 1.6f); ringAngle += wz * dt; return }
+                wz *= exp(-dt * 7f)
+                val turn = TAU
+                var df = (ringTarget - ringAngle) % turn
+                if (df > turn / 2) df -= turn else if (df < -turn / 2) df += turn
+                ringAngle += wz * dt + df * (1f - exp(-dt * (if (homeNow) 6f else 2.6f)))
+                if (abs(df) < 0.002f) homeNow = false
+                return
+            }
+            wz = auto + (wz - auto) * exp(-dt * 1.6f)
+            ringAngle = (ringAngle + wz * dt) % TAU
+            return
+        }
         val tg = target
         if (tg != null && (homeNow || t - idleSince > 2.5f)) {
             // plynulý návrat do východzej polohy (interpolácia kvaterniónov)
@@ -302,6 +327,30 @@ class Sphere {
     fun fling(vx: Float, vy: Float, radius: Float) {
         wy = (vx / radius).coerceIn(-9f, 9f)
         wx = (-vy / radius).coerceIn(-9f, 9f)
+    }
+
+    fun stop() { wx = 0f; wy = 0f; wz = 0f }
+
+    /** Ťah prstom v plochom kruhu – orby idú za prstom okolo stredu. */
+    fun dragRing(from: Offset, to: Offset, c: Offset) {
+        val a = from - c; val b = to - c
+        if (a.getDistance() < 8f || b.getDistance() < 8f) return
+        ringAngle += kotlin.math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)
+    }
+
+    fun flingRing(vx: Float, vy: Float, at: Offset, c: Offset, radius: Float) {
+        val q = at - c
+        val l = q.getDistance().coerceAtLeast(1f)
+        wz = ((q.x * vy - q.y * vx) / l / maxOf(l, radius * 0.6f)).coerceIn(-9f, 9f)
+    }
+
+    /** Premietnutie do plochého kruhu – všetky orby rovnako veľké. */
+    fun projectRing(c: Offset, radius: Float, r: Float) {
+        for (i in 0 until n) {
+            val a = -(PI / 2).toFloat() + ringAngle + i * TAU / n
+            px[i] = c.x + cos(a) * radius; py[i] = c.y + sin(a) * radius
+            pz[i] = 1f; pr[i] = r; order[i] = i
+        }
     }
 
     /** Premietne body; scale ∈ hĺbka (zadné menšie). */
@@ -358,6 +407,10 @@ fun OrbitArea(
     // východzia poloha orbov
     sphere.target = if (s.homePoseOn && s.homePose.size == 9) s.homePose.toFloatArray() else null
     sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { if (it.id == sk.orbit.launcher.data.Dyn.MUSIC) 0 else 1 })
+    val pal = flatState.value
+    val palNow by rememberUpdatedState(pal)
+    sphere.ringMode = pal != null && s.flatRing
+    sphere.ringTarget = s.homeRing
     // čas objavenia dočasných orbov (animácia „vyskočenia“)
     val born = remember { HashMap<String, Float>() }
     born.keys.retainAll(orbs.map { it.id }.toSet())
@@ -372,7 +425,7 @@ fun OrbitArea(
     }
     // popisky
     val tm = rememberTextMeasurer()
-    val labels = remember(orbs, apps, s.renames) {
+    val labels = remember(orbs, apps, s.renames, pal) {
         orbs.map { o ->
             val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.let { sk.orbit.launcher.data.labelOf(it, s) } ?: if (o.folder) "Priečinok" else "Aplikácia" }
             tm.measure(name, TextStyle(color = H.Text, fontSize = 11.sp))
@@ -381,7 +434,7 @@ fun OrbitArea(
     // notifikácie: počet na odznaku a krátky text pod orbom
     val notifs by Badges.state.collectAsState()
     val dens = LocalDensity.current
-    val badgeData = remember(orbs, notifs, apps, s.badges, s.notifTextOrb, s.renames) {
+    val badgeData = remember(orbs, notifs, apps, s.badges, s.notifTextOrb, s.renames, pal) {
         orbs.map { o ->
             val keys = if (o.folder) o.apps else listOfNotNull(o.app)
             val (count, best) = Badges.forKeys(keys, notifs)
@@ -422,7 +475,7 @@ fun OrbitArea(
                 val tracker = VelocityTracker()
                 tracker.addPosition(down.uptimeMillis, down.position)
                 sphere.touching = true
-                sphere.wx = 0f; sphere.wy = 0f
+                sphere.stop()
                 val hit = sphere.hit(down.position)
                 val onCoreHit = hit < 0 || sphere.pz[hit] < 0f &&
                     hypot(down.position.x - geo[0], down.position.y - geo[1]) < geo[3]
@@ -451,7 +504,8 @@ fun OrbitArea(
                         if (pullMode) {
                             if (!pulled) pullDown()
                         } else if (dragging) {
-                            sphere.fling(v.x, v.y, geo[2].coerceAtLeast(1f))
+                            if (sphere.ringMode) sphere.flingRing(v.x, v.y, ch.position, Offset(geo[0], geo[1]), geo[2])
+                            else sphere.fling(v.x, v.y, geo[2].coerceAtLeast(1f))
                         } else if (!longDone) {
                             val o = cur.getOrNull(target)
                             when {
@@ -489,7 +543,8 @@ fun OrbitArea(
                     }
                     if (dragging) {
                         val r = geo[2].coerceAtLeast(1f)
-                        sphere.rotate(-d.y / r, d.x / r)
+                        if (sphere.ringMode) sphere.dragRing(ch.position - d, ch.position, Offset(geo[0], geo[1]))
+                        else sphere.rotate(-d.y / r, d.x / r)
                         ch.consume()
                     }
                 }
@@ -509,22 +564,31 @@ fun OrbitArea(
         val d = (radius * 2.3f / sqrt(n.coerceAtLeast(1).toFloat())).coerceIn(44f * dp, 128f * dp) * s.orbScale
         val baseR = (radius - d * 0.62f - labelH * 0.5f).coerceAtLeast(50f * dp)
         // rozostup z nastavení – guľa môže presahovať aj nad bočné panely
-        val R = baseR * spread
+        val fp = palNow
+        val ring = sphere.ringMode && fp != null
+        // plochý kruh sa vždy zmestí na šírku aj na výšku
+        val R = if (ring) minOf(baseR * spread, minOf(size.width, size.height) / 2f - d * 0.5f - 6f * dp).coerceAtLeast(50f * dp) else baseR * spread
         val galaxyOn = s.core == CoreStyle.GALAXY || s.core == CoreStyle.GALAXY_RING
         val ringOn = s.core != CoreStyle.GALAXY
         val galR = R * 0.62f
-        val coreR = if (galaxyOn) baseR * 0.3f else baseR * 0.46f
-        geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = if (ringOn) coreR else baseR * 0.25f
+        val coreR = if (fp != null) minOf(baseR * 0.42f, R * 0.45f) else if (galaxyOn) baseR * 0.3f else baseR * 0.46f
+        geo[0] = c.x; geo[1] = c.y; geo[2] = R; geo[3] = if (ringOn || fp != null) coreR else baseR * 0.25f
         sphere.step(traw, if (s.rotateOrbs) 0.16f * s.speed else 0f)
-        sphere.project(c, R, d)
+        if (ring) {
+            val chord = 2f * R * sin(PI.toFloat() / n.coerceAtLeast(2))
+            sphere.projectRing(c, R, minOf(d / 2f, chord * 0.4f, (R - coreR) * 0.8f))
+        } else sphere.project(c, R, d)
 
         // jemná hmlovina vo vnútri gule (bez obrysu)
-        val gl = s.glow
+        val gl = if (fp != null) 0f else s.glow
         if (gl > 1f) drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = (0.10f * (gl - 1f)).coerceAtMost(0.4f)), acc.copy(alpha = (0.04f * (gl - 1f)).coerceAtMost(0.2f)), Color.Transparent), c, R * 1.7f), R * 1.7f, c)
         if (gl > 0f) drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = (0.03f * gl).coerceAtMost(1f)), acc.copy(alpha = (0.06f * gl).coerceAtMost(1f)), acc.copy(alpha = (0.10f * gl).coerceAtMost(1f)), Color.Transparent), c, R * 1.08f), R * 1.08f, c)
         // drôtený model gule (rovník + poludníky)
         val a = FloatArray(3); val b = FloatArray(3)
-        for (ring in 0 until 3) {
+        if (fp != null) {
+            if (s.flatGrooves && ring) drawRingGroove(fp, c, R, 15f * dp)
+            else if (s.flatGrooves) drawGrooves(fp, sphere, c, R)
+        } else for (ring in 0 until 3) {
             val seg = 64
             for (k in 0 until seg) {
                 val u0 = k * TAU / seg; val u1 = (k + 1) * TAU / seg
@@ -557,10 +621,10 @@ fun OrbitArea(
             val style = if (o.style >= 0) o.style else (i * 3 + 1) % 5
             val pr = if (pressed.intValue == i) press.value else 0f
             val rr = r * (1f - 0.08f * pr)
-            val fade = 0.3f + 0.7f * f
+            val fade = if (fp != null) 0.55f + 0.45f * f else 0.3f + 0.7f * f
             // spojnica z jadra – žiariaci lúč s putujúcimi impulzmi (sila nastaviteľná)
             val ls = s.lineStrength
-            if (s.orbLines && ls > 0f) {
+            if (fp == null && s.orbLines && ls > 0f) {
                 val dir = p - c
                 val len = dir.getDistance().coerceAtLeast(1f)
                 val from = c + dir * (coreR * 0.55f / len)
@@ -585,7 +649,12 @@ fun OrbitArea(
                     drawCircle(Brush.radialGradient(listOf(col.copy(alpha = (0.7f * a).coerceAtMost(1f)), Color.Transparent), to, 6f * dp), 6f * dp, to)
                 }
             }
-            drawOrbShell(p, rr, col.copy(alpha = col.alpha * fade), style, t + i * 3.1f, o.folder, pr)
+            if (fp != null) {
+                // vystúpený kruh; vzadu je menší a plytší, pri stlačení sa „zatlačí“
+                raisedCircle(fp, p, rr, (2.2f + 3.4f * f) * dp * (1f - pr))
+                if (pr > 0f) wellCircle(fp, p, rr, 4f * dp, pr, fill = false)
+                if (o.color >= 0) drawCircle(androidx.compose.ui.graphics.lerp(fp.base, col, 0.75f * fade), rr * 0.9f, p, style = Stroke(1.6f * dp))
+            } else drawOrbShell(p, rr, col.copy(alpha = col.alpha * fade), style, t + i * 3.1f, o.folder, pr)
             val filter = if (s.holoIcons) holoFilter(col) else null
             if (o.folder) {
                 val keys = o.apps.take(6)
@@ -614,7 +683,7 @@ fun OrbitArea(
                 val bh = 18f * dp * (0.75f + 0.25f * f)
                 val bw = maxOf(bh, countL.size.width + 9f * dp)
                 val bc = Offset(p.x + rr * 0.72f, p.y - rr * 0.72f)
-                drawRoundRect(Color.White.copy(alpha = fade), Offset(bc.x - bw / 2 - 1.5f * dp, bc.y - bh / 2 - 1.5f * dp),
+                drawRoundRect((fp?.base ?: Color.White).copy(alpha = fade), Offset(bc.x - bw / 2 - 1.5f * dp, bc.y - bh / 2 - 1.5f * dp),
                     Size(bw + 3f * dp, bh + 3f * dp), androidx.compose.ui.geometry.CornerRadius(bh))
                 drawRoundRect(Color(0xFFFF3B30).copy(alpha = fade), Offset(bc.x - bw / 2, bc.y - bh / 2), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bh))
                 drawText(countL, topLeft = Offset(bc.x - countL.size.width / 2f, bc.y - countL.size.height / 2f), alpha = fade)
@@ -629,20 +698,23 @@ fun OrbitArea(
                 }
                 // popisok nad orbom
                 val l = labels.getOrNull(i) ?: return
-                drawText(l, topLeft = Offset(p.x - l.size.width / 2f, p.y - rr - l.size.height - 3f * dp), alpha = la)
+                val lx = p.x - l.size.width / 2f
+                drawText(l, topLeft = Offset(if (ring) lx.coerceIn(2f * dp, maxOf(2f * dp, size.width - l.size.width - 2f * dp)) else lx, p.y - rr - l.size.height - 3f * dp), alpha = la,
+                    shadow = fp?.let { androidx.compose.ui.graphics.Shadow(it.base, Offset.Zero, 5f * dp) })
             }
         }
 
         // poradie podľa hĺbky: zadná polovica galaxie, zadné orby, predná polovica galaxie, kruh, predné orby
-        if (galaxyOn) {
+        if (galaxyOn && fp == null) {
             galaxy.prepare(t, c, galR, sphere.m)
             drawGalaxy3D(galaxy, false, t, c, galR, acc)
         }
         var k = 0
         while (k < n && sphere.pz[sphere.order[k]] < 0f) { drawOrb(sphere.order[k]); k++ }
-        if (galaxyOn) drawGalaxy3D(galaxy, true, t, c, galR, acc)
+        if (fp != null) drawFlatCore(fp, s.core, t, c, coreR)
+        else if (galaxyOn) drawGalaxy3D(galaxy, true, t, c, galR, acc)
         // kruh hlasového asistenta – v strede, vždy čelom, len animovaný (neotáča sa s guľou)
-        if (ringOn) drawCoreRing(s.core, t, c, coreR, acc)
+        if (ringOn && fp == null) drawCoreRing(s.core, t, c, coreR, acc)
         while (k < n) { drawOrb(sphere.order[k]); k++ }
     }
 }
@@ -752,6 +824,7 @@ private fun FolderRow(k: String, label: String, col: Color, holo: Boolean, time:
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
+                flatState.value?.let { raisedCircle(it, center, r * 0.86f, 2.5f * density); return@Canvas }
                 val pulse = 0.85f + 0.15f * sin(time.floatValue * speed * 1.3f + i)
                 drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.5f * pulse), col.copy(alpha = 0.1f), Color.Transparent), center, r), r, center)
                 drawCircle(col.copy(alpha = 0.45f), r * 0.74f, center, style = Stroke(1f * density))
@@ -821,6 +894,7 @@ fun NotifWindow(time: FloatState, speed: Float, modifier: Modifier, onClose: () 
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             val r = size.minDimension / 2
+                            flatState.value?.let { raisedCircle(it, center, r * 0.86f, 2.5f * density); return@Canvas }
                             val pulse = 0.85f + 0.15f * sin(time.floatValue * speed * 1.3f + i)
                             drawCircle(Brush.radialGradient(listOf(bubble.copy(alpha = 0.5f * pulse), bubble.copy(alpha = 0.1f), Color.Transparent), center, r), r, center)
                             drawCircle(bubble.copy(alpha = 0.45f), r * 0.74f, center, style = Stroke(1f * density))

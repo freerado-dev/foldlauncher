@@ -15,6 +15,9 @@ enum class CoreStyle(val label: String) {
     RADAR("Radar"),
 }
 
+/** Vzhľad launchera. */
+enum class LookTheme(val label: String) { HOLO("Hologram"), FLAT_LIGHT("Plochá svetlá"), FLAT_DARK("Plochá tmavá") }
+
 /** Štýly animácie orbu (index uložený v Orb.style, -1 = automaticky). */
 val OrbStyles = listOf("Kruh", "Planéta", "Gyroskop", "Radar", "Pulz")
 
@@ -33,6 +36,17 @@ data class Orb(
 )
 
 data class Settings(
+    /** vzhľad; lastFlat = plochá téma, na ktorú sa vráti rýchle prepnutie z Hologramu */
+    val theme: LookTheme = LookTheme.FLAT_DARK,
+    val lastFlat: LookTheme = LookTheme.FLAT_DARK,
+    /** farba pozadia plochej témy (ARGB), 0 = predvolená podľa témy */
+    val flatBg: Int = 0,
+    val flatShade: Float = 0f,
+    val flatDepth: Float = 1f,
+    /** orby v kruhu namiesto 3D gule (len plochá téma) */
+    val flatRing: Boolean = false,
+    val flatGrooves: Boolean = true,
+    val homeRing: Float = 0f,
     val accent: Int = 0,
     /** vlastná farba témy (ARGB), použije sa keď accent == CUSTOM_ACCENT */
     val customAccent: Int = 0xFF4FF0E6.toInt(),
@@ -297,6 +311,8 @@ object Store {
     }
 
     private fun settingsJson(s: Settings) = JSONObject()
+        .put("theme", s.theme.name).put("lastFlat", s.lastFlat.name).put("flatBg", s.flatBg).put("flatShade", s.flatShade.toDouble())
+        .put("flatDepth", s.flatDepth.toDouble()).put("flatRing", s.flatRing).put("flatGrooves", s.flatGrooves).put("homeRing", s.homeRing.toDouble())
         .put("accent", s.accent).put("customAccent", s.customAccent).put("glow", s.glow.toDouble()).put("core", s.core.name)
         .put("leftPanel", s.leftPanel).put("rightPanel", s.rightPanel)
         .put("topBar", s.topBar).put("topWidget", s.topWidget)
@@ -321,6 +337,14 @@ object Store {
     private fun parseSettings(j: JSONObject): Settings {
         val d = Settings()
         return Settings(
+            theme = runCatching { LookTheme.valueOf(j.optString("theme")) }.getOrDefault(d.theme),
+            lastFlat = runCatching { LookTheme.valueOf(j.optString("lastFlat")) }.getOrDefault(d.lastFlat),
+            flatBg = j.optInt("flatBg", 0),
+            flatShade = j.optDouble("flatShade", 0.0).toFloat(),
+            flatDepth = j.optDouble("flatDepth", 1.0).toFloat(),
+            flatRing = j.optBoolean("flatRing", d.flatRing),
+            flatGrooves = j.optBoolean("flatGrooves", d.flatGrooves),
+            homeRing = j.optDouble("homeRing", 0.0).toFloat(),
             accent = j.optInt("accent", d.accent),
             customAccent = j.optInt("customAccent", d.customAccent),
             glow = j.optDouble("glow", d.glow.toDouble()).toFloat(),

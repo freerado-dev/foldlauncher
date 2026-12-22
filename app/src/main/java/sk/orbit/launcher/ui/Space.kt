@@ -55,6 +55,8 @@ private class Stars(n: Int, seed: Int) {
 /** Tmavé pozadie s blikajúcimi hviezdami, hmlovinou a plávajúcimi svetielkami. */
 @Composable
 fun SpaceBackground(time: FloatState, accent: Color, amount: Float, modifier: Modifier, glow: Float = 1f) {
+    // plochá téma: jednofarebné pozadie bez hviezd a hmloviny
+    flatState.value?.let { p -> Canvas(modifier) { drawRect(p.base) }; return }
     val stars = remember(amount) { Stars((260 * amount).toInt().coerceAtLeast(40), 7) }
     Canvas(modifier) {
         val t = time.floatValue
@@ -406,7 +408,7 @@ fun DrawScope.drawOrbShell(c: Offset, r: Float, col: Color, style: Int, t: Float
 // ======================= HOLO GLYFY =======================
 
 private fun DrawScope.glowStroke(path: Path, col: Color, w: Float) {
-    drawPath(path, col.copy(alpha = 0.18f), style = Stroke(w * 4f, cap = StrokeCap.Round))
+    if (flatState.value == null) drawPath(path, col.copy(alpha = 0.18f), style = Stroke(w * 4f, cap = StrokeCap.Round))
     drawPath(path, col, style = Stroke(w, cap = StrokeCap.Round))
 }
 
@@ -477,15 +479,16 @@ fun DrawScope.drawWeatherGlyph(sky: Sky, isDay: Boolean, t: Float, col: Color) {
 fun DrawScope.drawAtom(t: Float, col: Color) {
     val r = size.minDimension / 2f
     val c = center
-    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.3f), Color.Transparent), c, r), r, c)
+    if (flatState.value == null) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.3f), Color.Transparent), c, r), r, c)
     for (k in 0 until 3) {
         rotate(k * 60f + t * 15f, c) {
             drawOval(col.copy(alpha = 0.7f), Offset(c.x - r * 0.9f, c.y - r * 0.34f), Size(r * 1.8f, r * 0.68f), style = Stroke(1.3f * density))
             val a = t * (1.6f + k * 0.5f) + k * 2f
-            drawCircle(Color.White, 2.2f * density, Offset(c.x + cos(a) * r * 0.9f, c.y + sin(a) * r * 0.34f))
+            drawCircle(H.Hi, 2.2f * density, Offset(c.x + cos(a) * r * 0.9f, c.y + sin(a) * r * 0.34f))
         }
     }
-    drawCircle(Brush.radialGradient(listOf(Color.White, col, Color.Transparent), c, r * 0.2f), r * 0.2f, c)
+    if (flatState.value != null) drawCircle(col, r * 0.13f, c)
+    else drawCircle(Brush.radialGradient(listOf(Color.White, col, Color.Transparent), c, r * 0.2f), r * 0.2f, c)
 }
 
 /** Stoh priehľadných kariet (ako „Pamäť“ vo videu). */
@@ -513,5 +516,5 @@ fun DrawScope.drawLogo(t: Float, col: Color) {
         drawArc(col, 0f, 120f, false, Offset(c.x - r * 0.7f, c.y - r * 0.7f), Size(r * 1.4f, r * 1.4f), style = Stroke(1.6f * density))
         drawArc(col, 180f, 120f, false, Offset(c.x - r * 0.7f, c.y - r * 0.7f), Size(r * 1.4f, r * 1.4f), style = Stroke(1.6f * density))
     }
-    drawCircle(Color.White, r * 0.22f, c)
+    drawCircle(H.Hi, r * 0.22f, c)
 }

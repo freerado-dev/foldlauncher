@@ -157,9 +157,7 @@ fun InfoCard(icon: androidx.compose.ui.graphics.vector.ImageVector, lead: String
         Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (hot) H.Orange.copy(alpha = 0.10f) else tint(Color(0x22103236)))
-            .border(1.dp, col.copy(alpha = if (hot) 0.5f else 0.14f), RoundedCornerShape(14.dp))
+            .soft(14.dp, if (hot) H.Orange.copy(alpha = 0.10f) else tint(Color(0x22103236)), col.copy(alpha = if (hot) 0.5f else 0.14f), inset = true, depth = 3.dp)
             .clickable(onClick = onClick)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -234,7 +232,7 @@ fun Timeline(d: PanelData, max: Int) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-            Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White)) }
+            Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(7.dp).clip(CircleShape).background(H.Hi)) }
             Spacer(Modifier.width(10.dp))
             T("teraz  ${fmt(d.now, HM)}", 11.sp, H.Text, weight = FontWeight.Medium)
             Spacer(Modifier.width(8.dp))
@@ -343,8 +341,7 @@ fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, 
         var text by remember(note) { mutableStateOf(note) }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 90.dp, max = 170.dp)
-                .clip(RoundedCornerShape(14.dp)).background(tint(Color(0x22103236)))
-                .border(1.dp, acc.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).padding(10.dp)
+                .soft(14.dp, tint(Color(0x22103236)), acc.copy(alpha = 0.12f), inset = true, depth = 3.dp).padding(10.dp)
         ) {
             if (text.isEmpty()) T("Napíš si poznámku…", 12.sp, H.Faint)
             BasicTextField(
@@ -381,7 +378,7 @@ fun RightPanel(s: Settings, d: PanelData, time: FloatState, modifier: Modifier, 
             Row(Modifier.padding(vertical = 3.dp)) {
                 pair.forEachIndexed { i, (k, v) ->
                     Row(Modifier.weight(1f).padding(end = if (i == 0) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color.White, acc))))
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(Brush.radialGradient(listOf(if (flatState.value != null) acc else Color.White, acc))))
                         Spacer(Modifier.width(6.dp))
                         T(k, 10.sp, H.Dim, Modifier.weight(1f))
                         T(v, 10.sp, H.Text)
@@ -414,18 +411,19 @@ fun SearchPill(
     val acc = LocalAccent.current
     val ctx = LocalContext.current
     Row(
-        modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }, onUp = onUp, onUpEnd = onUpEnd).glass(acc, 27.dp, s.panelAlpha).clickable(onClick = onSearch).padding(horizontal = 8.dp),
+        modifier.height(54.dp).holdFor(onHold, { Sys.expandNotifications(ctx) }, onUp = onUp, onUpEnd = onUpEnd).glass(acc, 27.dp, s.panelAlpha, inset = true).clickable(onClick = onSearch).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!s.searchMic) Spacer(Modifier.width(8.dp))
         if (s.searchMic) Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onVoice), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
+                flatState.value?.let { raisedCircle(it, center, r * 0.92f, 2.5.dp.toPx()); return@Canvas }
                 val p = 0.85f + 0.15f * kotlin.math.sin(time.floatValue * 2f)
                 drawCircle(Brush.radialGradient(listOf(acc.copy(alpha = 0.45f * p), acc.copy(alpha = 0.08f)), center, r), r)
                 drawCircle(acc.copy(alpha = 0.7f), r - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
             }
-            Icon(Icons.Filled.Mic, "Hlas", tint = H.Text, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Mic, "Hlas", tint = if (flatState.value != null) acc else H.Text, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(10.dp))
         Icon(Icons.Filled.Search, null, tint = H.Dim, modifier = Modifier.size(16.dp))
@@ -537,8 +535,7 @@ fun PortraitTop(
 private fun WideChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val acc = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(tint(Color(0x33103236)))
-            .border(1.dp, acc.copy(alpha = 0.18f), RoundedCornerShape(50)).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().soft(50.dp, tint(Color(0x33103236)), acc.copy(alpha = 0.18f), inset = true).clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

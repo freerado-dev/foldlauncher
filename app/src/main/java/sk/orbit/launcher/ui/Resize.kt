@@ -252,7 +252,8 @@ fun EditToolbar(s: Settings, profile: String, lay: Layout, modifier: Modifier, o
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("Rozostup orbov", 12.sp, H.Dim, Modifier.width(110.dp))
-            Slider(
+            if (flatState.value != null) FlatSlider(lay.spread, 0.6f..2.2f, Modifier.weight(1f)) { v -> Store.editLayout(profile) { it.copy(spread = v) } }
+            else Slider(
                 lay.spread, { v -> Store.editLayout(profile) { it.copy(spread = v) } }, Modifier.weight(1f), valueRange = 0.6f..2.2f,
                 colors = SliderDefaults.colors(thumbColor = acc, activeTrackColor = acc, inactiveTrackColor = acc.copy(alpha = 0.18f)),
             )

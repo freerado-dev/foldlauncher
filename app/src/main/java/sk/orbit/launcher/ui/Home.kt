@@ -141,8 +141,21 @@ fun OrbitRoot() {
     val events by Agenda.events.collectAsState()
     val layouts by Store.layouts.collectAsState()
     var editMode by remember { mutableStateOf(false) }
-    val acc = themeAccent(s)
-    androidx.compose.runtime.SideEffect { themeTintState.value = acc }
+    // plochá téma: paleta sa nastaví skôr, než sa čokoľvek vykreslí
+    val pal = remember(s.theme, s.flatBg, s.flatShade, s.flatDepth, s.accent, s.customAccent) { flatPal(s) }
+    if (flatState.value != pal) flatState.value = pal
+    val acc = pal?.accent ?: themeAccent(s)
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        themeTintState.value = themeAccent(s)
+        // tmavé ikony stavového riadku na svetlom pozadí
+        (ctx as? android.app.Activity)?.window?.let { w ->
+            val c = androidx.core.view.WindowCompat.getInsetsController(w, view)
+            val lightBg = pal != null && !pal.isDark
+            c.isAppearanceLightStatusBars = lightBg
+            c.isAppearanceLightNavigationBars = lightBg
+        }
+    }
 
     // ---------- čas animácií (beží len keď je launcher viditeľný) ----------
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -273,7 +286,7 @@ fun OrbitRoot() {
     BackHandler(editMode) { editMode = false }
 
     CompositionLocalProvider(LocalAccent provides acc) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = acc)) {
+        MaterialTheme(colorScheme = if (pal != null && !pal.isDark) androidx.compose.material3.lightColorScheme(primary = acc) else darkColorScheme(primary = acc)) {
             BoxWithConstraints(Modifier.fillMaxSize().background(H.Bg)) {
                 val landscape = maxWidth > maxHeight * 1.05f
                 val fullW = maxWidth
@@ -317,7 +330,7 @@ fun OrbitRoot() {
                     val commitBars = { w: Float, _: Float, x: Float -> Store.editLayout(profile) { it.copy(barsW = w, barsX = x) } }
                     val bars: @Composable () -> Unit = {
                         if (s.recentBar) {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(if (pal != null) 14.dp else 8.dp))
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                 ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT or Edge.LEFT, xDp = lay.barsX, movable = true, minW = 160f, onCommit = commitBars) {
                                     RecentBar(s, data, Modifier.fillMaxWidth()) { hold(PanelKind.RECENT) }
@@ -325,7 +338,7 @@ fun OrbitRoot() {
                             }
                         }
                         if (s.searchBar) {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(if (pal != null) 14.dp else 8.dp))
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                 ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT or Edge.LEFT, xDp = lay.barsX, movable = true, minW = 160f, onCommit = commitBars) {
                                     SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.core(ctx) },
@@ -355,7 +368,7 @@ fun OrbitRoot() {
                                 }
                                 Column(
                                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(
-                                        start = if (s.leftPanel) leftW + 10.dp else 0.dp, end = if (s.rightPanel) rightW + 10.dp else 0.dp,
+                                        start = if (s.leftPanel) leftW + (if (pal != null) 20.dp else 10.dp) else 0.dp, end = if (s.rightPanel) rightW + (if (pal != null) 20.dp else 10.dp) else 0.dp,
                                     )
                                 ) { bars() }
                             }
@@ -398,7 +411,7 @@ fun OrbitRoot() {
 
                 // ----- zoznam aplikácií -----
                 if (drawerShown && inner) Box(
-                    Modifier.fillMaxSize().graphicsLayer { alpha = drawer.value }.background(Color(0x66000000)).tap { closeDrawer() }
+                    Modifier.fillMaxSize().graphicsLayer { alpha = drawer.value }.background(if (pal != null) pal.base.copy(alpha = 0.5f) else Color(0x66000000)).tap { closeDrawer() }
                 )
                 if (drawerShown) Box(
                     Modifier.align(Alignment.BottomCenter).width(panelWin).height(panelHin)

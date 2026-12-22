@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,8 @@ private var tintFor: Color = Color.Unspecified
 
 /** Prefarbí pôvodnú tyrkysovú farbu na odtieň aktuálnej farby témy (zachová jas a priehľadnosť). */
 fun tint(c: Color): Color {
+    // plochá téma: okná majú farbu pozadia, jemné výplne sú len o trochu tmavšie
+    flatState.value?.let { p -> return if (c.alpha >= 0.6f) p.base else p.dark.copy(alpha = c.alpha * 1.6f) }
     val a = themeTintState.value
     if (a != tintFor) { tintCache.clear(); tintFor = a }
     val key = c.value.toLong()
@@ -63,14 +66,18 @@ private fun Color.toArgbI(): Int = android.graphics.Color.argb((alpha * 255).toI
 
 /** Farby – tmavé pozadie, žiarenie vo farbe témy, jemné sklo. */
 object H {
-    val Bg get() = tint(Color(0xFF02080B))
-    val Bg2 get() = tint(Color(0xFF051519))
-    val Text get() = tint(Color(0xFFDDF6F3))
-    val Dim get() = tint(Color(0xB0A9D6D2))
-    val Faint get() = tint(Color(0x667FB8B3))
-    val Orange = Color(0xFFFFB061)
-    val Purple = Color(0xFFB98CFF)
-    val Red = Color(0xFFFF6B7A)
+    val Bg get() = flatState.value?.base ?: tint(Color(0xFF02080B))
+    val Bg2 get() = flatState.value?.base ?: tint(Color(0xFF051519))
+    val Text get() = flatState.value?.text ?: tint(Color(0xFFDDF6F3))
+    val Dim get() = flatState.value?.dim ?: tint(Color(0xB0A9D6D2))
+    val Faint get() = flatState.value?.faint ?: tint(Color(0x667FB8B3))
+    val Orange get() = flatState.value?.orange ?: Color(0xFFFFB061)
+    val Purple get() = flatState.value?.purple ?: Color(0xFFB98CFF)
+    val Red get() = flatState.value?.red ?: Color(0xFFFF6B7A)
+    /** Najjasnejší detail – biela, na svetlej plochej téme tmavá. */
+    val Hi get() = flatState.value?.text ?: Color.White
+    /** Stmavenie plochy za dialógom. */
+    val Scrim get() = flatState.value?.base?.copy(alpha = 0.82f) ?: Color(0x99000000)
 }
 
 val Accents = listOf(
@@ -88,7 +95,12 @@ val LocalAccent = compositionLocalOf { Accents[0] }
 fun accentOf(i: Int, global: Color): Color = if (i in Accents.indices) Accents[i] else global
 
 /** Sklenený panel – priehľadná výplň, odlesk a žiariaca hrana. */
-fun Modifier.glass(accent: Color, radius: Dp = 22.dp, strength: Float = 1f): Modifier =
+fun Modifier.glass(accent: Color, radius: Dp = 22.dp, strength: Float = 1f, inset: Boolean = false): Modifier {
+    val p = flatState.value ?: return holoGlass(accent, radius, strength)
+    return (if (inset) this.well(p, radius) else this.raised(p, radius)).clip(RoundedCornerShape(radius))
+}
+
+private fun Modifier.holoGlass(accent: Color, radius: Dp, strength: Float): Modifier =
     this.clip(RoundedCornerShape(radius)).drawWithContent {
         val r = radius.toPx()
         drawRect(
@@ -134,9 +146,7 @@ fun Chip(text: String, icon: ImageVector? = null, dot: Color? = null, onClick: (
     val acc = LocalAccent.current
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(tint(Color(0x33103236)))
-            .border(1.dp, acc.copy(alpha = 0.18f), RoundedCornerShape(50))
+            .soft(50.dp, tint(Color(0x33103236)), acc.copy(alpha = 0.18f), inset = true)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -159,9 +169,8 @@ fun GlassButton(text: String, icon: ImageVector? = null, primary: Boolean = fals
     val acc = LocalAccent.current
     Row(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (primary) acc.copy(alpha = 0.22f) else tint(Color(0x33103236)))
-            .border(1.dp, acc.copy(alpha = if (primary) 0.6f else 0.22f), RoundedCornerShape(14.dp))
+            .soft(14.dp, if (primary) acc.copy(alpha = 0.22f) else tint(Color(0x33103236)), acc.copy(alpha = if (primary) 0.6f else 0.22f),
+                flatFill = if (primary) lerp(H.Bg, acc, 0.16f) else null)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -197,7 +206,7 @@ fun Modifier.tap(onClick: () -> Unit): Modifier =
 fun BadgeMark(count: Int, modifier: Modifier = Modifier, size: Dp = 18.dp) {
     if (count <= 0) return
     Box(
-        modifier.height(size).widthIn(min = size).clip(RoundedCornerShape(50)).background(Color.White).padding(1.5.dp)
+        modifier.height(size).widthIn(min = size).clip(RoundedCornerShape(50)).background(flatState.value?.base ?: Color.White).padding(1.5.dp)
             .clip(RoundedCornerShape(50)).background(Color(0xFFFF3B30)).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {

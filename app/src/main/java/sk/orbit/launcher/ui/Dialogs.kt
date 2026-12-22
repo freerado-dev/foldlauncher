@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -84,6 +85,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -99,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import sk.orbit.launcher.data.Agenda
 import sk.orbit.launcher.data.Apps
 import sk.orbit.launcher.data.CoreStyle
+import sk.orbit.launcher.data.LookTheme
 import sk.orbit.launcher.data.Orb
 import sk.orbit.launcher.data.OrbStyles
 import sk.orbit.launcher.data.Settings
@@ -117,7 +120,7 @@ fun HoloDialog(onDismiss: () -> Unit, maxWidth: Dp = 460.dp, tall: Boolean = fal
     val a = remember { Animatable(0f) }
     LaunchedEffect(Unit) { a.animateTo(1f, tween(220)) }
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = a.value }.background(Color(0x99000000)).tap(onDismiss)
+        Modifier.fillMaxSize().graphicsLayer { alpha = a.value }.background(H.Scrim).tap(onDismiss)
             .safeDrawingPadding().imePadding().padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -166,8 +169,7 @@ fun DialogTitle(text: String, sub: String? = null, iconKey: String? = null) {
 fun GlassField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     val acc = LocalAccent.current
     Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint(Color(0x33103236)))
-            .border(1.dp, acc.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
+        modifier.fillMaxWidth().soft(14.dp, tint(Color(0x33103236)), acc.copy(alpha = 0.3f), inset = true, depth = 3.dp).padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (value.isEmpty()) T(hint, 14.sp, H.Faint)
         BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = H.Text, fontSize = 14.sp),
@@ -180,13 +182,14 @@ fun Pill(text: String, selected: Boolean, color: Color? = null, onClick: () -> U
     val acc = LocalAccent.current
     val c = color ?: acc
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(if (selected) c.copy(alpha = 0.22f) else tint(Color(0x22103236)))
-            .border(1.dp, c.copy(alpha = if (selected) 0.8f else 0.2f), RoundedCornerShape(50))
+        Modifier.padding(vertical = if (flatState.value != null) 6.dp else 0.dp)
+            .soft(50.dp, if (selected) c.copy(alpha = 0.22f) else tint(Color(0x22103236)), c.copy(alpha = if (selected) 0.8f else 0.2f), inset = selected)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (color != null) { Box(Modifier.size(10.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(6.dp)) }
-        T(text, 12.sp, if (selected) H.Text else H.Dim)
+        T(text, 12.sp, if (selected && color == null && flatState.value != null) acc else if (selected) H.Text else H.Dim,
+            weight = if (selected && flatState.value != null) FontWeight.Medium else FontWeight.Normal)
     }
 }
 
@@ -207,12 +210,16 @@ fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Uni
         }
         val ctx0 = androidx.compose.ui.platform.LocalContext.current
         MenuRow(Icons.Filled.Save, "Uložiť polohu orbov ako východziu") {
-            SphereBus.pose()?.let { p -> Store.update { it.copy(homePose = p, homePoseOn = true) } }
+            SphereBus.saveHome()
             android.widget.Toast.makeText(ctx0, "Východzia poloha uložená – orby sa do nej budú vracať", android.widget.Toast.LENGTH_SHORT).show()
             onDismiss()
         }
         if (st.homePose.size == 9) MenuRow(Icons.Filled.Workspaces, if (st.homePoseOn) "Vypnúť východziu polohu (voľné orby)" else "Zapnúť východziu polohu") {
             Store.update { it.copy(homePoseOn = !it.homePoseOn) }; onDismiss()
+        }
+        MenuRow(Icons.Filled.Palette, if (st.theme == LookTheme.HOLO) "Prepnúť na plochú tému" else "Prepnúť na tému Hologram") {
+            Store.update { if (it.theme == LookTheme.HOLO) it.copy(theme = it.lastFlat) else it.copy(theme = LookTheme.HOLO, lastFlat = it.theme) }
+            onDismiss()
         }
         MenuRow(Icons.Filled.Apps, "Zoznam aplikácií", onClick = onDrawer)
         MenuRow(Icons.Filled.Settings, "Nastavenia launchera", onClick = onSettings)
@@ -472,14 +479,17 @@ internal fun Section(title: String) {
 internal fun Toggle(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) {
     val acc = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChange(!value) }.padding(horizontal = 6.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(value, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange).padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             T(title, 14.sp, H.Text)
             if (sub != null) T(sub, 11.sp, H.Dim, lines = 2)
         }
-        Switch(
+        if (flatState.value != null) {
+            Spacer(Modifier.width(12.dp))
+            FlatSwitch(value)
+        } else Switch(
             value, onChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = H.Bg, checkedTrackColor = acc, uncheckedThumbColor = H.Dim,
@@ -497,9 +507,39 @@ internal fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRa
             T(title, 14.sp, H.Text, Modifier.weight(1f))
             T(label, 12.sp, H.Dim)
         }
-        Slider(value, onChange, valueRange = range,
+        if (flatState.value != null) FlatSlider(value, range, onChange = onChange)
+        else Slider(value, onChange, valueRange = range,
             colors = SliderDefaults.colors(thumbColor = acc, activeTrackColor = acc, inactiveTrackColor = acc.copy(alpha = 0.18f)))
     }
+}
+
+/** Prepínač v plochej téme – vtlačená dráha a farebná bodka (klik rieši celý riadok). */
+@Composable
+private fun FlatSwitch(on: Boolean) {
+    val p = flatState.value ?: return
+    val k by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "sw")
+    androidx.compose.foundation.Canvas(Modifier.size(52.dp, 30.dp).well(p, 15.dp, 3.dp)) {
+        val r = 10.dp.toPx()
+        val x = size.height / 2 + (size.width - size.height) * k
+        drawCircle(androidx.compose.ui.graphics.lerp(p.faint, p.accent, k), r, Offset(x, size.height / 2))
+    }
+}
+
+/** Posuvník v plochej téme – vtlačená dráha a vystúpený jazdec. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun FlatSlider(value: Float, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+    val p = flatState.value ?: return
+    Slider(
+        value, onChange, modifier, valueRange = range,
+        thumb = { Box(Modifier.size(26.dp).raised(p, 13.dp, 2.5.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(p.accent)) } },
+        track = { _ ->
+            val f = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(12.dp).well(p, 6.dp, 2.5.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxWidth(f).padding(horizontal = 3.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.accent))
+            }
+        },
+    )
 }
 
 /** Interaktívny výber farby: štvorec sýtosť/jas + dúhový pruh odtieňa. */
@@ -592,13 +632,14 @@ fun SettingsScreen(
     val werr by Weather.error.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val acc = LocalAccent.current
+    val flat = s.theme != LookTheme.HOLO
     var confirmReset by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf<String?>(null) }
     var pickCore by remember { mutableStateOf(false) }
     val pageTitle = when (page) {
         "look" -> "Guľa a animácie"; "layout" -> "Rozloženie a panely"; "clock" -> "Hodiny a počasie"
         "drawer" -> "Zoznam aplikácií"; "notif" -> "Notifikácie"; "gest" -> "Gestá a zamykanie"
-        "perm" -> "Povolenia"; "backup" -> "Záloha"; "about" -> "Launcher"; else -> "Nastavenia"
+        "theme" -> "Téma vzhľadu"; "perm" -> "Povolenia"; "backup" -> "Záloha"; "about" -> "Launcher"; else -> "Nastavenia"
     }
     BackHandler { if (page != null) page = null else onClose() }
     Box(Modifier.fillMaxSize().background(tint(Color(0xE0020809))).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.TopCenter) {
@@ -611,7 +652,8 @@ fun SettingsScreen(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = true).padding(horizontal = 18.dp).padding(bottom = 30.dp)) {
                 when (page) {
                     null -> {
-                        SettingsCategory(Icons.Filled.Palette, "Guľa a animácie", "Farba, jadro, otáčanie orbov, spojnice, rýchlosť") { page = "look" }
+                        SettingsCategory(Icons.Filled.Palette, "Téma vzhľadu", s.theme.label + " · farba pozadia, vypuklosť") { page = "theme" }
+                        SettingsCategory(Icons.Filled.Workspaces, "Guľa a animácie", "Farba, jadro, otáčanie orbov, spojnice, rýchlosť") { page = "look" }
                         SettingsCategory(Icons.Filled.Dashboard, "Rozloženie a panely", "Veľkosti, mriežka, panely, horný widget, spodné lišty") { page = "layout" }
                         SettingsCategory(Icons.Filled.WbSunny, "Hodiny a počasie", "Sekundy, počasie, mesto") { page = "clock" }
                         SettingsCategory(Icons.Filled.Apps, "Zoznam aplikácií", "Štýl, zoradenie, abeceda, skryté aplikácie") { page = "drawer" }
@@ -621,13 +663,14 @@ fun SettingsScreen(
                         SettingsCategory(Icons.Filled.Save, "Záloha", "Vytvoriť a obnoviť zálohu") { page = "backup" }
                         SettingsCategory(Icons.Filled.Info, "Launcher", "Predvolený launcher, obnovenie orbov") { page = "about" }
                     }
+                    "theme" -> ThemePage(s)
                     "look" -> {
                         Toggle("Východzia poloha orbov", if (s.homePose.size == 9) "Zapnuté: po otočení sa orby po chvíli vrátia do uloženej polohy. Vypnuté: ostanú tak, ako ich necháš." else "Najprv ulož polohu tlačidlom nižšie", s.homePoseOn) { v ->
-                    if (v && s.homePose.size != 9) sk.orbit.launcher.ui.SphereBus.pose()?.let { p -> Store.update { it.copy(homePose = p, homePoseOn = true) } }
+                    if (v && s.homePose.size != 9) SphereBus.saveHome()
                     else Store.update { it.copy(homePoseOn = v) }
                 }
                 MenuRow(Icons.Filled.Save, if (s.homePose.size == 9) "Uložiť aktuálnu polohu ako východziu (prepísať)" else "Uložiť aktuálnu polohu ako východziu") {
-                    sk.orbit.launcher.ui.SphereBus.pose()?.let { p -> Store.update { it.copy(homePose = p, homePoseOn = true) } }
+                    SphereBus.saveHome()
                     android.widget.Toast.makeText(ctx, "Východzia poloha orbov uložená", android.widget.Toast.LENGTH_SHORT).show()
                 }
                 Toggle("Otáčanie orbov okolo stredu", "Vypnuté: orby stoja na mieste, stred, galaxia aj animácie bežia ďalej. Prstom sa guľa dá otočiť stále.", s.rotateOrbs) { v -> Store.update { it.copy(rotateOrbs = v) } }
@@ -643,7 +686,7 @@ fun SettingsScreen(
                             ColorPicker(Color(s.customAccent)) { c -> Store.update { it.copy(customAccent = c.toArgb()) } }
                         }
                         Spacer(Modifier.height(6.dp))
-                        SliderRow("Sila osvetlenia farbou", s.glow, 0f..3f, "${(s.glow * 100).toInt()} %") { v -> Store.update { it.copy(glow = v) } }
+                        if (!flat) SliderRow("Sila osvetlenia farbou", s.glow, 0f..3f, "${(s.glow * 100).toInt()} %") { v -> Store.update { it.copy(glow = v) } }
                         Spacer(Modifier.height(14.dp))
                         T("Stredové jadro", 14.sp, H.Text, Modifier.padding(start = 6.dp))
                         Spacer(Modifier.height(8.dp))
@@ -651,12 +694,12 @@ fun SettingsScreen(
                             CoreStyle.entries.forEach { c -> Pill(c.label, s.core == c) { Store.update { it.copy(core = c) } } }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcimi impulzmi", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
-                        if (s.orbLines) SliderRow("Sila spojníc", s.lineStrength, 0.2f..2f, "${(s.lineStrength * 100).toInt()} %") { v -> Store.update { it.copy(lineStrength = v) } }
+                        if (!flat) Toggle("Spojnice k orbom", "Svetelné lúče z jadra s putujúcimi impulzmi", s.orbLines) { v -> Store.update { it.copy(orbLines = v) } }
+                        if (!flat && s.orbLines) SliderRow("Sila spojníc", s.lineStrength, 0.2f..2f, "${(s.lineStrength * 100).toInt()} %") { v -> Store.update { it.copy(lineStrength = v) } }
                         Toggle("Otáčanie ikon v priečinkoch", "Miniatúry aplikácií krúžia vo vnútri orbu priečinka", s.spinFolderIcons) { v -> Store.update { it.copy(spinFolderIcons = v) } }
                         Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                         SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
-                        SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
+                        if (!flat) SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
                         SliderRow("Rozostup orbov (veľkosť gule)", lay.spread, 0.6f..2.2f, "${(lay.spread * 100).toInt()} %") { v -> Store.editLayout(profile) { it.copy(spread = v) } }
                         T("Platí pre: ${sk.orbit.launcher.data.Profiles.label(profile)}. Každý displej a orientácia má vlastný rozostup. Pri väčšom rozostupe orby zasahujú aj nad panely.",
                             11.sp, H.Faint, Modifier.padding(horizontal = 6.dp), lines = 3)
@@ -793,6 +836,91 @@ fun SettingsScreen(
     }
 }
 
+private val FlatColors = listOf(
+    "Svetlosivá" to 0xFFE0E5EC.toInt(), "Piesková" to 0xFFEADFD3.toInt(), "Mätová" to 0xFFC9DCD3.toInt(),
+    "Petrolejová" to 0xFF24535A.toInt(), "Fialová" to 0xFF3B3557.toInt(), "Tmavosivá" to 0xFF2A2D33.toInt(),
+)
+
+/** Farba pozadia určuje aj to, či ide o svetlú alebo tmavú plochú tému. */
+private fun setFlatBg(c: Int) {
+    val th = if (Color(c).luminance() < 0.2f) LookTheme.FLAT_DARK else LookTheme.FLAT_LIGHT
+    Store.update { it.copy(flatBg = c, theme = th, lastFlat = th) }
+}
+
+/** Výber témy: Hologram (pôvodný vzhľad) alebo plochá svetlá / tmavá s vlastnou farbou pozadia. */
+@Composable
+private fun ThemePage(s: Settings) {
+    val flat = s.theme != LookTheme.HOLO
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LookTheme.entries.forEach { th -> ThemeCard(th, s, Modifier.weight(1f)) }
+    }
+    if (!flat) {
+        Spacer(Modifier.height(16.dp))
+        T("Hologram je pôvodný vzhľad so sklom, žiarou a vesmírom v pozadí. Všetky jeho nastavenia ostali zachované v časti Guľa a animácie.",
+            12.sp, H.Dim, Modifier.padding(horizontal = 6.dp), lines = 4)
+        return
+    }
+    val cur = if (s.flatBg != 0) s.flatBg else if (s.theme == LookTheme.FLAT_LIGHT) FLAT_WHITE.toArgb() else FLAT_DARK.toArgb()
+    var custom by remember { mutableStateOf(FlatColors.none { it.second == cur }) }
+    Section("Farba pozadia")
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlatColors.forEach { (n, c) -> Pill(n, !custom && cur == c, Color(c)) { custom = false; setFlatBg(c) } }
+        Pill("Vlastná", custom) { custom = true }
+    }
+    if (custom) {
+        Spacer(Modifier.height(8.dp))
+        ColorPicker(Color(cur)) { c -> setFlatBg(c.toArgb()) }
+    }
+    T("Svetlo, tiene a farba textu sa prispôsobia samy. Farbu zvýraznenia zmeníš v časti Guľa a animácie.", 11.sp, H.Faint, Modifier.padding(6.dp), lines = 3)
+    SliderRow("Vypuklosť", s.flatDepth, 0f..1.8f, "${(s.flatDepth * 100).toInt()} %") { v -> Store.update { it.copy(flatDepth = v) } }
+    SliderRow("Jas pozadia", s.flatShade, -1f..1f, "${(s.flatShade * 100).toInt()}") { v -> Store.update { it.copy(flatShade = if (kotlin.math.abs(v) < 0.04f) 0f else v) } }
+    Section("Orby")
+    Toggle("Plochý kruh", "Orby idú v kruhu okolo stredu namiesto 3D gule", s.flatRing) { v -> Store.update { it.copy(flatRing = v) } }
+    Toggle("Drážky dráhy", "Vytlačené čiary, po ktorých idú orby", s.flatGrooves) { v -> Store.update { it.copy(flatGrooves = v) } }
+    Toggle("Farebné ikony", "Vypnuté: ikony v jednej farbe orbu", !s.holoIcons) { v -> Store.update { it.copy(holoIcons = !v) } }
+}
+
+@Composable
+private fun ThemeCard(th: LookTheme, s: Settings, modifier: Modifier) {
+    val on = s.theme == th
+    val acc = LocalAccent.current
+    Column(
+        modifier.soft(20.dp, if (on) acc.copy(alpha = 0.18f) else tint(Color(0x22103236)), acc.copy(alpha = if (on) 0.8f else 0.16f), inset = on, depth = 4.dp)
+            .clickable {
+                Store.update { it.copy(theme = th, lastFlat = if (th == LookTheme.HOLO) (if (it.theme == LookTheme.HOLO) it.lastFlat else it.theme) else th,
+                    flatBg = if (th == LookTheme.HOLO || th == it.theme) it.flatBg else if (it.theme == LookTheme.HOLO && th == it.lastFlat) it.flatBg else 0) }
+            }
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(13.dp))) {
+            val c = Offset(size.width / 2, size.height / 2)
+            val spots = listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)
+            val dx = minOf(size.width * 0.3f, 30.dp.toPx()); val dy = 27.dp.toPx(); val r = 9.dp.toPx()
+            if (th == LookTheme.HOLO) {
+                val a = themeAccent(s)
+                drawRect(Color(0xFF02080B))
+                drawCircle(Brush.radialGradient(listOf(a.copy(alpha = 0.35f), Color.Transparent), c, 40.dp.toPx()), 40.dp.toPx(), c)
+                spots.forEach { (x, y) ->
+                    val o = c + Offset(x * dx, y * dy)
+                    drawLine(a.copy(alpha = 0.4f), c, o, 1.dp.toPx())
+                    drawCircle(Color(0xFF06161A), r, o)
+                    drawCircle(a, r, o, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                }
+                drawCircle(a, 9.dp.toPx(), c)
+            } else {
+                val p = flatPalOf(if (th == LookTheme.FLAT_LIGHT) FLAT_WHITE else FLAT_DARK, themeAccent(s), s.flatDepth)
+                drawRect(p.base)
+                spots.forEach { (x, y) -> raisedCircle(p, c + Offset(x * dx, y * dy), r, 2.5.dp.toPx()) }
+                drawCircle(p.accent, 9.dp.toPx(), c)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        T(th.label, 12.sp, if (on) acc else H.Text, weight = if (on) FontWeight.Medium else FontWeight.Normal)
+    }
+}
+
 /** Čo sa otvorí ťuknutím na stred gule (a mikrofónom v lište). */
 @Composable
 private fun CoreActionRow(key: String, onPick: () -> Unit) {
@@ -850,8 +978,8 @@ private fun CorePicker(onDismiss: () -> Unit) {
 private fun SettingsCategory(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
     val acc = LocalAccent.current
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(tint(Color(0x22103236)))
-            .border(1.dp, acc.copy(alpha = 0.14f), RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().padding(vertical = if (flatState.value != null) 9.dp else 4.dp)
+            .soft(18.dp, tint(Color(0x22103236)), acc.copy(alpha = 0.14f), depth = 3.5.dp).clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -940,7 +1068,7 @@ fun PanelSettings(kind: PanelKind, onDismiss: () -> Unit, onAskCalendar: () -> U
                     Toggle("Udalosť a budík", null, s.ptChips) { v -> up { it.copy(ptChips = v) } }
                     Toggle("Sekundy", null, s.seconds) { v -> up { it.copy(seconds = v) } }
                     if (s.city.isBlank() && !Weather.hasLocation(ctx)) MenuRow(Icons.Filled.Settings, "Povoliť polohu pre počasie", onClick = onAskLocation)
-                    SliderRow("Priehľadnosť skla", s.panelAlpha, 0.2f..1.8f, "${(s.panelAlpha * 100).toInt()} %") { v -> up { it.copy(panelAlpha = v) } }
+                    if (flatState.value == null) SliderRow("Priehľadnosť skla", s.panelAlpha, 0.2f..1.8f, "${(s.panelAlpha * 100).toInt()} %") { v -> up { it.copy(panelAlpha = v) } }
                     Toggle("Zobraziť horný widget", null, s.topWidget) { v -> up { it.copy(topWidget = v) } }
                 }
                 PanelKind.RECENT -> {
@@ -1014,5 +1142,5 @@ private fun TapAppRow(title: String, key: String, default: String, onPick: () ->
 @Composable
 private fun PanelCommon(s: Settings, up: ((Settings) -> Settings) -> Unit) {
     SliderRow("Šírka bočných panelov", s.panelWidth, 0.7f..1.4f, "${(s.panelWidth * 100).toInt()} %") { v -> up { it.copy(panelWidth = v) } }
-    SliderRow("Priehľadnosť skla", s.panelAlpha, 0.2f..1.8f, "${(s.panelAlpha * 100).toInt()} %") { v -> up { it.copy(panelAlpha = v) } }
+    if (flatState.value == null) SliderRow("Priehľadnosť skla", s.panelAlpha, 0.2f..1.8f, "${(s.panelAlpha * 100).toInt()} %") { v -> up { it.copy(panelAlpha = v) } }
 }
