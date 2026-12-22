@@ -41,10 +41,15 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
     /** pôvodný a náš farebný filter obrázka */
     private val oldFilter = java.util.WeakHashMap<android.widget.ImageView, Pair<android.graphics.ColorFilter?, android.graphics.ColorFilter>>()
 
+    private val restyleLater = Runnable { restyle() }
+
     override fun updateAppWidget(remoteViews: android.widget.RemoteViews?) {
         super.updateAppWidget(remoteViews)
-        // obnovené údaje môžu pozadie nastaviť znova
+        // obnovené údaje môžu pozadie nastaviť znova; neskoršie kontroly zachytia aj časti načítané dodatočne
         restyle()
+        removeCallbacks(restyleLater)
+        post(restyleLater)
+        postDelayed(restyleLater, 500)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -76,7 +81,7 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
     private fun stripBackground(v: android.view.View, w: Int, h: Int, level: Int) {
         if (v.width < w * 0.85f || v.height < h * 0.85f || level > 8) return
         val bg = v.background
-        if (bg != null && plain(v.width, v.height) { bg.draw(it) }) { oldBg[v] = bg; v.background = null }
+        if (bg != null && plain(v.width, v.height) { drawBg(bg, v, it) }) { oldBg[v] = bg; v.background = null }
         if (v is android.widget.ImageView) {
             if (v.alpha > 0f && v.drawable != null && plain(v.width, v.height) { v.draw(it) }) { oldAlpha[v] = v.alpha; v.alpha = 0f }
         } else if (v is android.view.ViewGroup) for (i in 0 until v.childCount) stripBackground(v.getChildAt(i), w, h, level + 1)
@@ -90,6 +95,12 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
         draw(c)
         IntArray(n * n).also { b.getPixels(it, 0, n, 0, 0, n, n); b.recycle() }
     }.getOrNull()
+
+    /** Pozadie dostáva rozmery až pri prvom kreslení – po obnovení widgetu ich preto treba nastaviť hneď. */
+    private fun drawBg(bg: android.graphics.drawable.Drawable, v: android.view.View, c: android.graphics.Canvas) {
+        bg.setBounds(0, 0, v.width, v.height)
+        bg.draw(c)
+    }
 
     private fun plain(w: Int, h: Int, draw: (android.graphics.Canvas) -> Unit): Boolean {
         val px = sample(w, h, draw) ?: return false
@@ -111,7 +122,7 @@ class OrbitWidgetView(ctx: Context) : AppWidgetHostView(ctx) {
     private fun recolor(v: android.view.View, st: WidgetStyle) {
         // vlastná karta alebo tlačidlo má svoje farby (priehľadný efekt ťuknutia nevadí)
         v.background?.let { bg ->
-            val px = if (v.width > 0 && v.height > 0) sample(v.width, v.height) { bg.draw(it) } else null
+            val px = if (v.width > 0 && v.height > 0) sample(v.width, v.height) { drawBg(bg, v, it) } else null
             if (px != null && px[SAMPLE * SAMPLE / 2 + SAMPLE / 2] ushr 24 > 40) return
         }
         when (v) {
