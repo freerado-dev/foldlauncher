@@ -16,6 +16,7 @@ import sk.orbit.launcher.ui.OrbitRoot
 
 class MainActivity : ComponentActivity() {
     private var pendingId = -1
+    private var askedCalendarWrite = false
     private var pendingProfile = "outP"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +51,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         sk.orbit.launcher.data.Badges.rebind(this)
         sk.orbit.launcher.data.Shopping.sync(this)
+        // zápis je v rovnakej skupine ako už povolené čítanie, systém ho zvyčajne povolí bez otázky
+        if (!askedCalendarWrite && sk.orbit.launcher.data.Agenda.hasPermission(this) && !sk.orbit.launcher.data.Shopping.canDelete(this)) {
+            askedCalendarWrite = true
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_CALENDAR), REQ_CAL)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -110,5 +116,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val REQ_BIND = 7101
         private const val REQ_CONF = 7102
+        private const val REQ_CAL = 7103
     }
 }

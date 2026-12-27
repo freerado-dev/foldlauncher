@@ -19,7 +19,7 @@ https://github.com/freerado-dev/foldlauncher/releases/download/orbit/OrbitLaunch
 - **Potiahnutie nadol po paneli, widgete alebo lište** – systémový panel notifikácií.
 - **Zoznam aplikácií** ako vo Fold Launcheri: zoznam s písmenami alebo mriežka, abecedný posuvník s vlnou (aj z ľavého okraja), naposledy použité, triedenie, skratky aplikácií, premenovanie a skrývanie.
 - **Ťuknutie do lišty vyhľadávania** – zoznam všetkých aplikácií (iba takto, plocha nemá gesto na zoznam).
-- **Nákupný zoznam** – orb s košíkom sa objaví, keď je v zozname položka. Položky číta z udalosti kalendára s názvom „Orbit nákup“ (popis: jedna položka na riadok) alebo sa dopíšu ručne; prázdny zoznam sa otvorí podržaním prázdneho miesta.
+- **Nákupný zoznam** – orb s košíkom sa objaví, keď je v zozname položka. Položky číta z udalosti kalendára s názvom „Orbit nákup“ (popis: jedna položka na riadok) alebo sa dopíšu ručne; po vymazaní všetkých položiek sa udalosť z kalendára zmaže; prázdny zoznam sa otvorí podržaním prázdneho miesta.
 
 ## Rozloženie
 - **Na šírku** (rozložený Fold): horná lišta, ľavý panel „Dnes“, guľa orbov v strede, pravý panel (poznámka, prehľad, log).
