@@ -24,13 +24,12 @@ import java.util.UUID
 data class ShopItem(val id: String, val text: String, val done: Boolean = false)
 
 /**
- * Nákupný zoznam. Položky prichádzajú z udalosti v kalendári s názvom „Orbit nákup“
- * (v popise je na každom riadku jedna položka) alebo sa dopíšu ručne.
+ * Nákupný zoznam. Položky prichádzajú z udalosti v kalendári s názvom „Orbit nákup“ alebo
+ * „Nákupný zoznam“ (položky v popise po riadkoch alebo oddelené čiarkou) alebo sa dopíšu ručne.
  * Keď zo zoznamu zmiznú všetky položky udalosti, udalosť sa z kalendára zmaže.
  */
 object Shopping {
     val items = MutableStateFlow<List<ShopItem>>(emptyList())
-    private val TITLES = setOf("orbit nákup", "orbit nakup")
     private const val DAY = 24L * 3600 * 1000
 
     private lateinit var prefs: SharedPreferences
@@ -39,7 +38,7 @@ object Shopping {
     private var job: Job? = null
     private var observing = false
 
-    fun isShoppingEvent(title: String?) = title?.trim()?.lowercase() in TITLES
+    fun isShoppingEvent(title: String?) = ShopParse.isTitle(title)
 
     fun canDelete(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -144,10 +143,7 @@ object Shopping {
         if (desc.isNullOrBlank()) return emptyList()
         val plain = if (Regex("<[a-zA-Z/][^>]*>|&[a-z#0-9]+;").containsMatchIn(desc))
             Html.fromHtml(desc.replace("\n", "<br>"), Html.FROM_HTML_MODE_COMPACT).toString() else desc
-        val rows = plain.split('\n', '\r', '\u2028').filter { it.isNotBlank() }
-        // jediný riadok „mlieko, chlieb“ rozdelíme podľa čiarky; „1,5 l“ ostane celé
-        val parts = if (rows.size == 1) rows[0].split(Regex(",\\s+")) else rows
-        return parts.map { it.trim().trimStart('-', '•', '*', '–').trim() }.filter { it.isNotEmpty() }.distinctBy { norm(it) }
+        return ShopParse.items(plain)
     }
 
     /** Pridá položku; ak už v zozname je, iba zruší odškrtnutie. */

@@ -783,7 +783,7 @@ fun SettingsScreen(
                         Toggle("Krátky text v priečinku a zozname", "V otvorenom priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
                         Toggle("Orb notifikácií", "Objaví sa len keď prídu notifikácie; ťuknutím zobrazí ich zoznam", s.notifOrb) { v -> Store.update { it.copy(notifOrb = v) } }
                         Toggle("Spotify orb pri slúchadlách", "Objaví sa po pripojení slúchadiel, po odpojení zmizne", s.headphoneOrb) { v -> Store.update { it.copy(headphoneOrb = v) } }
-                        Toggle("Orb nákupného zoznamu", "Objaví sa, keď je v zozname položka; nové číta z udalosti „Orbit nákup“ v kalendári", s.shopOrb) { v -> Store.update { it.copy(shopOrb = v) } }
+                        Toggle("Orb nákupného zoznamu", "Objaví sa, keď je v zozname položka; nové číta z udalosti „Nákupný zoznam“ v kalendári", s.shopOrb) { v -> Store.update { it.copy(shopOrb = v) } }
 
                     }
                     "gest" -> {
