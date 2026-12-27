@@ -114,6 +114,8 @@ data class Settings(
     val headphoneOrb: Boolean = true,
     val notifOrb: Boolean = true,
     val shopOrb: Boolean = true,
+    /** Ručne presunuté orby: id → bod na čiare gule (x, y, z). */
+    val orbPos: Map<String, List<Float>> = emptyMap(),
     val snapGrid: Boolean = true,
     val gridStep: Float = 16f,
     // zoznam aplikácií (ako vo Fold Launcheri)
@@ -331,7 +333,8 @@ object Store {
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
         .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("pullDownNotif", s.pullDownNotif).put("coreAction", s.coreAction).put("lineStrength", s.lineStrength.toDouble())
-        .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("notifTextOrb", s.notifTextOrb).put("headphoneOrb", s.headphoneOrb).put("notifOrb", s.notifOrb).put("shopOrb", s.shopOrb).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
+        .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("notifTextOrb", s.notifTextOrb).put("headphoneOrb", s.headphoneOrb).put("notifOrb", s.notifOrb).put("shopOrb", s.shopOrb)
+        .put("orbPos", JSONObject().also { o -> s.orbPos.forEach { (k, v) -> o.put(k, JSONArray(v.map { it.toDouble() })) } }).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
         .put("autoKeyboard", s.autoKeyboard).put("drawerSearchBottom", s.drawerSearchBottom).put("drawerIconSize", s.drawerIconSize.toDouble()).put("drawerRecent", s.drawerRecent)
         .put("showWork", s.showWork).put("hidden", JSONArray(s.hidden.toList()))
@@ -403,6 +406,9 @@ object Store {
             headphoneOrb = j.optBoolean("headphoneOrb", d.headphoneOrb),
             notifOrb = j.optBoolean("notifOrb", d.notifOrb),
             shopOrb = j.optBoolean("shopOrb", d.shopOrb),
+            orbPos = j.optJSONObject("orbPos")?.let { o ->
+                o.keys().asSequence().mapNotNull { k -> o.optJSONArray(k)?.takeIf { it.length() == 3 }?.let { a -> k to (0..2).map { a.getDouble(it).toFloat() } } }.toMap()
+            } ?: emptyMap(),
             snapGrid = j.optBoolean("snapGrid", d.snapGrid),
             gridStep = j.optDouble("gridStep", d.gridStep.toDouble()).toFloat(),
             drawerStyle = runCatching { DrawerStyle.valueOf(j.optString("drawerStyle")) }.getOrDefault(d.drawerStyle),

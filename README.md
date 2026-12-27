@@ -11,6 +11,7 @@ https://github.com/freerado-dev/foldlauncher/releases/download/orbit/OrbitLaunch
 - **Ťahanie prstom po strede** – otáča 3D guľu orbov (aj s orbmi vzadu), po pustení sa točí ďalej so zotrvačnosťou.
 - **Ťuknutie na orb** – spustí aplikáciu, alebo otvorí okno priečinka so svietiacimi bublinami.
 - **Podržanie orbu** – upraviť (názov, farba, animácia), posunúť, odstrániť.
+- **Presun orbu** – podržať orb → „Presunúť prstom po čiare“, ťahať, Hotovo. Funguje aj pre dočasné orby (Spotify, notifikácie, nákup).
 - **Podržanie prázdneho miesta** – pridať orb s aplikáciou alebo priečinok, zoznam aplikácií, nastavenia.
 - **Ťuknutie na jadro** – hlasový asistent.
 - **Podržanie panelu, widgetu alebo lišty** – jeho vlastné nastavenia (čo zobrazuje, šírka, priehľadnosť, skrytie).

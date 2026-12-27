@@ -258,6 +258,7 @@ fun OrbitRoot() {
             ov = Ov.None
             folderId = null
             editMode = false
+            SphereBus.moving.value = null
             if (drawer.value > 0f) closeDrawer()
             // Domov: orby hneď späť do východzej polohy (ak je zapnutá)
             if (Store.settings.value.homePoseOn) SphereBus.goHome()
@@ -287,6 +288,10 @@ fun OrbitRoot() {
     BackHandler(drawerShown) { closeDrawer() }
     BackHandler(folder != null) { folderId = null }
     BackHandler(editMode) { editMode = false }
+    val movingOrb = SphereBus.moving.value
+    BackHandler(movingOrb != null) { SphereBus.moving.value = null }
+    // orb medzitým zmizol (napr. vybavený nákup)
+    LaunchedEffect(movingOrb, allOrbs) { if (movingOrb != null && allOrbs.none { it.id == movingOrb }) SphereBus.moving.value = null }
 
     CompositionLocalProvider(LocalAccent provides acc) {
         MaterialTheme(colorScheme = if (pal != null && !pal.isDark) androidx.compose.material3.lightColorScheme(primary = acc) else darkColorScheme(primary = acc)) {
@@ -322,7 +327,7 @@ fun OrbitRoot() {
                             m, allOrbs, folder, s, time, galaxy, editMode, profile, lay,
                             // orb notifikácií vždy otvorí zoznam (aj pri jednej notifikácii)
                             onOrb = { o -> if (o.folder) folderId = o.id else launch(o.app) },
-                            onOrbLong = { o -> if (!sk.orbit.launcher.data.Dyn.isDyn(o)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) } },
+                            onOrbLong = { o -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.OrbMenu(o) },
                             onCore = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); Sys.core(ctx) },
                             onEmptyLong = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.HomeMenu },
                             onEmptyDoubleTap = { if (s.doubleTapLock) sk.orbit.launcher.data.Lock.lock(ctx) },
@@ -430,6 +435,16 @@ fun OrbitRoot() {
                 }
 
                 if (editMode) EditToolbar(s, profile, lay, Modifier.align(Alignment.Center).padding(horizontal = 12.dp)) { editMode = false }
+
+                if (movingOrb != null) Row(
+                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.systemBars).padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
+                        .background(tint(Color(0xE6020809)), RoundedCornerShape(20.dp)).glass(acc, 20.dp).tap { }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    T("Ťahaj orb po čiare", 14.sp, H.Text)
+                    Spacer(Modifier.width(14.dp))
+                    GlassButton("Hotovo", primary = true, onClick = { SphereBus.moving.value = null })
+                }
 
                 // ----- dialógy -----
                 Overlays(ov, { ov = it }, orbs, profile, { editMode = true; folderId = null }, askCalendar, askLocation, makeDefault, onOpenFolder = { folderId = it }, onLaunch = { launch(it) },

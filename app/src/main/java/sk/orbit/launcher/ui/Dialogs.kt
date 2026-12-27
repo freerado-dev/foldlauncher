@@ -230,11 +230,20 @@ fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Uni
 
 @Composable
 fun OrbMenu(o: Orb, onDismiss: () -> Unit, onOpen: () -> Unit, onEdit: () -> Unit, onMove: (Int) -> Unit, onInfo: () -> Unit, onDelete: () -> Unit) {
+    val dyn = sk.orbit.launcher.data.Dyn.isDyn(o)
+    val st by Store.settings.collectAsState()
+    // v plochom kruhu majú orby pevné rozostupy, tam sa mení iba poradie
+    val free = flatState.value == null || !st.flatRing
     val apps by Apps.list.collectAsState()
     val name = o.name.ifBlank { apps.firstOrNull { it.key == o.app }?.label ?: "Orb" }
     HoloDialog(onDismiss, 380.dp) {
-        DialogTitle(name, if (o.folder) "Priečinok · ${itemsText(o.apps.size)}" else "Aplikácia", if (o.folder) null else o.app)
+        DialogTitle(name, if (dyn) "Dočasný orb" else if (o.folder) "Priečinok · ${itemsText(o.apps.size)}" else "Aplikácia", if (o.folder) null else o.app)
         MenuRow(Icons.Filled.OpenInNew, "Otvoriť", onClick = onOpen)
+        if (free) MenuRow(Icons.Filled.TouchApp, "Presunúť prstom po čiare") { SphereBus.moving.value = o.id; onDismiss() }
+        if (free && o.id in st.orbPos) MenuRow(Icons.Filled.Restore, "Vrátiť na pôvodné miesto") {
+            Store.update { it.copy(orbPos = it.orbPos - o.id) }; onDismiss()
+        }
+        if (dyn) return@HoloDialog
         MenuRow(Icons.Filled.Edit, "Upraviť (názov, farba, animácia)", onClick = onEdit)
         MenuRow(Icons.AutoMirrored.Filled.ArrowBack, "Posunúť proti smeru", onClick = { onMove(-1) })
         MenuRow(Icons.AutoMirrored.Filled.ArrowForward, "Posunúť v smere hodín", onClick = { onMove(1) })

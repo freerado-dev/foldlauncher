@@ -108,6 +108,8 @@ private fun onCoreHitCenter(p: Offset, geo: FloatArray) = hypot(p.x - geo[0], p.
 /** Prístup k aktuálnej guli (uloženie východzej polohy, návrat po stlačení Domov). */
 object SphereBus {
     @Volatile var current: Sphere? = null
+    /** Orb, ktorý sa práve presúva prstom po čiare gule (id), inak null. */
+    val moving = mutableStateOf<String?>(null)
     /** Uloží aktuálnu polohu (guľa aj plochý kruh) ako východziu. */
     fun saveHome() {
         val sp = current ?: return
@@ -123,6 +125,8 @@ class Sphere {
     var wx = 0f   // uhlová rýchlosť okolo osi X (rad/s)
     var wy = 0f   // okolo osi Y
     var touching = false
+    /** Počas presúvania orbu sa guľa sama neotáča. */
+    var frozen = false
     /** Plochý kruh: orby idú v jednej rovine okolo stredu. */
     var ringMode = false
     var ringAngle = 0f
@@ -155,8 +159,8 @@ class Sphere {
     }
 
     /** c = všetky orby; extras = miesta pre dočasné orby na konci zoznamu (0 = hore, 1 = dole, 2 = vľavo dole). */
-    fun setCount(total: Int, extras: List<Int> = emptyList()) {
-        val s = "$total/$extras"
+    fun setCount(total: Int, extras: List<Int> = emptyList(), fixed: List<List<Float>?> = emptyList()) {
+        val s = "$total/$extras/$fixed"
         if (s == sig) return
         sig = s
         val c = total - extras.size
@@ -165,13 +169,21 @@ class Sphere {
         px = FloatArray(total); py = FloatArray(total); pz = FloatArray(total); pr = FloatArray(total)
         order = IntArray(total) { it }
         layoutBase(c)
+        for (i in 0 until c) fixed.getOrNull(i)?.let { place(i, it[0], it[1], it[2]) }
         // dočasné orby sedia na čiarach gule a otáčajú sa s ňou. Miesto: v (východzej) polohe vpredu –
         // Spotify hore vpravo od jadra, notifikácie dole; ostatné orby sa nepohnú.
         val ref = target ?: m
         if (c != cacheBase) { extraCache.clear(); cacheBase = c }
         extras.forEachIndexed { k, slot ->
             val idx = c + k
+            fixed.getOrNull(idx)?.let { place(idx, it[0], it[1], it[2]); return@forEachIndexed }
             extraCache[slot]?.let { bx[idx] = it[0]; by[idx] = it[1]; bz[idx] = it[2]; return@forEachIndexed }
+            if (slot == 2) {
+                val b = freeSpot(ref, idx)
+                extraCache[slot] = b
+                place(idx, b[0], b[1], b[2])
+                return@forEachIndexed
+            }
             val sx = when (slot) { 0 -> 0.16f; 1 -> 0.06f; else -> -0.5f }
             val sy = when (slot) { 0 -> -0.45f; 1 -> 0.49f; else -> 0.12f }
             val sz = sqrt((1f - sx * sx - sy * sy).coerceAtLeast(0f))
@@ -201,6 +213,53 @@ class Sphere {
             extraCache[slot] = b
             bx[idx] = b[0]; by[idx] = b[1]; bz[idx] = b[2]
         }
+    }
+
+    fun place(i: Int, x: Float, y: Float, z: Float) { if (i in 0 until n) { bx[i] = x; by[i] = y; bz[i] = z } }
+    fun point(i: Int): List<Float>? = if (i in 0 until n) listOf(bx[i], by[i], bz[i]) else null
+
+    /** Bod na čiare gule: 0 = rovník, 1 a 2 = poludníky. */
+    private fun onLine(ring: Int, u: Float) = when (ring) {
+        0 -> floatArrayOf(cos(u), 0f, sin(u))
+        1 -> floatArrayOf(cos(u), sin(u), 0f)
+        else -> floatArrayOf(0f, sin(u), cos(u))
+    }
+
+    /** Miesto pre nákupný orb: vľavo od stredu tak, aby na obrazovke neprekrýval iné orby (ani tie vzadu). */
+    private fun freeSpot(r: FloatArray, count: Int): FloatArray {
+        fun view(x: Float, y: Float, z: Float) = floatArrayOf(r[0] * x + r[1] * y + r[2] * z, r[3] * x + r[4] * y + r[5] * z, r[6] * x + r[7] * y + r[8] * z)
+        // aj miesta Spotify a notifikácií, hoci tam práve nemusia byť
+        val busy = (0 until count).map { view(bx[it], by[it], bz[it]) } + listOf(floatArrayOf(0.16f, -0.45f, 0f), floatArrayOf(0.06f, 0.49f, 0f))
+        var best = onLine(0, 0f)
+        var bestCost = Float.MAX_VALUE
+        for (ring in 0..2) for (k in 0 until 120) {
+            val q = onLine(ring, k * TAU / 120)
+            val v = view(q[0], q[1], q[2])
+            val near = busy.minOf { hypot(it[0] - v[0], it[1] - v[1]) }
+            val cost = hypot(v[0] + 0.7f, v[1] + 0.1f) + 6f * (0.55f - near).coerceAtLeast(0f) +
+                2f * (0.4f - hypot(v[0], v[1])).coerceAtLeast(0f) + 0.6f * (-v[2]).coerceAtLeast(0f)
+            if (cost < bestCost) { bestCost = cost; best = q }
+        }
+        return best
+    }
+
+    /** Presunie orb i na bod čiary, ktorý je najbližšie k prstu. Blízkosť k doterajšiemu miestu bráni preskakovaniu na druhú stranu gule. */
+    fun dragOrb(i: Int, p: Offset, c: Offset, radius: Float) {
+        if (i !in 0 until n || radius < 1f) return
+        val out = FloatArray(3)
+        var best: FloatArray? = null
+        var bestCost = Float.MAX_VALUE
+        for (ring in 0..2) for (k in 0 until 240) {
+            val q = onLine(ring, k * TAU / 240)
+            tx(q[0], q[1], q[2], out)
+            val persp = 0.86f + 0.14f * (out[2] + 1f) / 2f
+            val dx = (c.x + out[0] * radius * persp - p.x) / radius
+            val dy = (c.y + out[1] * radius * persp - p.y) / radius
+            val jx = q[0] - bx[i]; val jy = q[1] - by[i]; val jz = q[2] - bz[i]
+            val cost = dx * dx + dy * dy + 0.06f * (jx * jx + jy * jy + jz * jz)
+            if (cost < bestCost) { bestCost = cost; best = q }
+        }
+        best?.let { place(i, it[0], it[1], it[2]) }
     }
 
     private fun layoutBase(c: Int) {
@@ -262,6 +321,7 @@ class Sphere {
         val dt = (t - lastT).coerceAtMost(0.05f)
         lastT = t
         if (touching) { idleSince = t; homeNow = false; return }
+        if (frozen) { stop(); idleSince = t; return }
         if (ringMode) {
             if (target != null) {
                 if (!homeNow && t - idleSince <= 2.5f) { wz *= exp(-dt * 1.6f); ringAngle += wz * dt; return }
@@ -408,7 +468,9 @@ fun OrbitArea(
     SphereBus.current = sphere
     // východzia poloha orbov
     sphere.target = if (s.homePoseOn && s.homePose.size == 9) s.homePose.toFloatArray() else null
-    sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { when (it.id) { sk.orbit.launcher.data.Dyn.MUSIC -> 0; sk.orbit.launcher.data.Dyn.NOTIF -> 1; else -> 2 } })
+    sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { when (it.id) { sk.orbit.launcher.data.Dyn.MUSIC -> 0; sk.orbit.launcher.data.Dyn.NOTIF -> 1; else -> 2 } }, orbs.map { s.orbPos[it.id] })
+    val movingId = SphereBus.moving.value
+    sphere.frozen = movingId != null
     val pal = flatState.value
     val palNow by rememberUpdatedState(pal)
     sphere.ringMode = pal != null && s.flatRing
@@ -491,6 +553,32 @@ fun OrbitArea(
                 tracker.addPosition(down.uptimeMillis, down.position)
                 sphere.touching = true
                 sphere.stop()
+                val moveId = SphereBus.moving.value
+                if (moveId != null) {
+                    // presúvanie orbu: ťah za orb ho posúva po čiare, ťah inde otáča guľou
+                    val mi = cur.indexOfFirst { it.id == moveId }
+                    val grab = if (mi >= 0) Offset(sphere.px[mi], sphere.py[mi]) - down.position else Offset.Zero
+                    val held = mi >= 0 && grab.getDistance() <= sphere.pr[mi] * 1.4f
+                    var moved = false
+                    while (true) {
+                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) break
+                        val d = ch.positionChange()
+                        if (d != Offset.Zero) {
+                            val r = geo[2].coerceAtLeast(1f)
+                            if (held) {
+                                sphere.dragOrb(cur.indexOfFirst { it.id == moveId }, ch.position + grab, Offset(geo[0], geo[1]), r)
+                                moved = true
+                            } else sphere.rotate(-d.y / r, d.x / r)
+                        }
+                        ch.consume()
+                    }
+                    sphere.touching = false
+                    if (moved) sphere.point(cur.indexOfFirst { it.id == moveId })?.let { q ->
+                        sk.orbit.launcher.data.Store.update { it.copy(orbPos = it.orbPos + (moveId to q)) }
+                    }
+                    return@awaitEachGesture
+                }
                 val hit = sphere.hit(down.position)
                 val onCoreHit = hit < 0 || sphere.pz[hit] < 0f &&
                     hypot(down.position.x - geo[0], down.position.y - geo[1]) < geo[3]
@@ -619,6 +707,19 @@ fun OrbitArea(
             }
         }
 
+        // počas presúvania zvýrazni čiary, po ktorých sa dá orb ťahať
+        if (movingId != null && !ring) for (line in 0..2) for (k in 0 until 64) {
+            fun pt(u: Float, out: FloatArray) = when (line) {
+                0 -> sphere.tx(cos(u), 0f, sin(u), out)
+                1 -> sphere.tx(cos(u), sin(u), 0f, out)
+                else -> sphere.tx(0f, sin(u), cos(u), out)
+            }
+            pt(k * TAU / 64, a); pt((k + 1) * TAU / 64, b)
+            val f = ((a[2] + b[2]) / 2f + 1f) / 2f
+            fun at(v: FloatArray): Offset { val q = R * (0.86f + 0.14f * (v[2] + 1f) / 2f); return Offset(c.x + v[0] * q, c.y + v[1] * q) }
+            drawLine(acc.copy(alpha = 0.25f + 0.55f * f), at(a), at(b), (1.2f + 1.4f * f) * dp, StrokeCap.Round)
+        }
+
         fun drawOrb(i: Int) {
             val o = orbs[i]
             val f = (sphere.pz[i] + 1f) / 2f
@@ -670,6 +771,7 @@ fun OrbitArea(
                 if (pr > 0f) wellCircle(fp, p, rr, 4f * dp, pr, fill = false)
                 if (o.color >= 0) drawCircle(androidx.compose.ui.graphics.lerp(fp.base, col, 0.75f * fade), rr * 0.9f, p, style = Stroke(1.6f * dp))
             } else drawOrbShell(p, rr, col.copy(alpha = col.alpha * fade), style, t + i * 3.1f, o.folder, pr)
+            if (o.id == movingId) drawCircle(acc, rr * 1.14f, p, style = Stroke(2.5f * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f * dp, 6f * dp), traw * 20f * dp)))
             val filter = if (s.holoIcons) holoFilter(col) else null
             if (o.id == sk.orbit.launcher.data.Dyn.SHOP) {
                 val isz = rr * 0.95f
