@@ -19,5 +19,6 @@ class App : Application() {
         Apps.init(this)
         sk.orbit.launcher.data.Widgets.init(this)
         sk.orbit.launcher.data.Headphones.start(this)
+        sk.orbit.launcher.data.Shopping.init(this)
     }
 }

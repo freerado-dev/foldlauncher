@@ -171,7 +171,7 @@ object Agenda {
         runCatching {
             ctx.contentResolver.query(uri, cols, null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
                 while (c.moveToNext()) {
-                    if (c.getInt(5) == 0) continue
+                    if (c.getInt(5) == 0 || Shopping.isShoppingEvent(c.getString(1))) continue
                     val allDay = c.getInt(4) == 1
                     val b = c.getLong(2)
                     var e = c.getLong(3)

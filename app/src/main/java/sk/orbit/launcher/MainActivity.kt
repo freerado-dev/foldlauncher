@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sk.orbit.launcher.data.Badges.rebind(this)
+        sk.orbit.launcher.data.Shopping.sync(this)
     }
 
     override fun onNewIntent(intent: Intent) {

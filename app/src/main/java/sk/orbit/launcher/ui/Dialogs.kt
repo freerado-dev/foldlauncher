@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.TouchApp
@@ -197,12 +198,13 @@ fun Pill(text: String, selected: Boolean, color: Color? = null, onClick: () -> U
 
 @Composable
 fun HomeMenu(onDismiss: () -> Unit, onAddApp: () -> Unit, onAddFolder: () -> Unit, onDrawer: () -> Unit, onSettings: () -> Unit,
-             onAddWidget: () -> Unit, onEditLayout: () -> Unit) {
+             onAddWidget: () -> Unit, onEditLayout: () -> Unit, onShopping: () -> Unit) {
     HoloDialog(onDismiss, 380.dp) {
         DialogTitle("Plocha", "Pridaj si vlastné orby a widgety")
         MenuRow(Icons.Filled.Workspaces, "Pridať orb s aplikáciou", onClick = onAddApp)
         MenuRow(Icons.Filled.CreateNewFolder, "Pridať orb – priečinok", onClick = onAddFolder)
         MenuRow(Icons.Filled.Widgets, "Pridať widget", onClick = onAddWidget)
+        MenuRow(Icons.Filled.ShoppingCart, "Nákupný zoznam", onClick = onShopping)
         MenuRow(Icons.Filled.Edit, "Upraviť rozloženie a widgety", onClick = onEditLayout)
         val st by Store.settings.collectAsState()
         MenuRow(Icons.Filled.Workspaces, if (st.rotateOrbs) "Zastaviť otáčanie orbov" else "Spustiť otáčanie orbov") {
@@ -781,6 +783,7 @@ fun SettingsScreen(
                         Toggle("Krátky text v priečinku a zozname", "V otvorenom priečinku a v zozname aplikácií", s.notifText) { v -> Store.update { it.copy(notifText = v) } }
                         Toggle("Orb notifikácií", "Objaví sa len keď prídu notifikácie; ťuknutím zobrazí ich zoznam", s.notifOrb) { v -> Store.update { it.copy(notifOrb = v) } }
                         Toggle("Spotify orb pri slúchadlách", "Objaví sa po pripojení slúchadiel, po odpojení zmizne", s.headphoneOrb) { v -> Store.update { it.copy(headphoneOrb = v) } }
+                        Toggle("Orb nákupného zoznamu", "Objaví sa, keď je v zozname položka; nové číta z udalosti „Orbit nákup“ v kalendári", s.shopOrb) { v -> Store.update { it.copy(shopOrb = v) } }
 
                     }
                     "gest" -> {

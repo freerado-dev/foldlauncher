@@ -45,10 +45,12 @@ object Headphones {
     }
 }
 
-/** Orby, ktoré sa objavujú samé: Spotify pri slúchadlách a orb notifikácií. */
+/** Orby, ktoré sa objavujú samé: Spotify pri slúchadlách, orb notifikácií a nákupný zoznam. */
 object Dyn {
     const val MUSIC = "dyn:music"
     const val NOTIF = "dyn:notif"
+    const val SHOP = "dyn:shop"
+    val shopOrb = Orb(id = SHOP, folder = true, name = "Nákup")
     const val SPOTIFY = "com.spotify.music"
 
     fun isDyn(o: Orb) = o.id.startsWith("dyn:")
@@ -60,8 +62,10 @@ fun rememberAllOrbs(orbs: List<Orb>, s: Settings): List<Orb> {
     val apps by Apps.list.collectAsState()
     val phones by Headphones.connected.collectAsState()
     val items by Badges.items.collectAsState()
-    return remember(orbs, apps, phones, items, s.headphoneOrb, s.notifOrb) {
-        val extra = ArrayList<Orb>(2)
+    val shop by Shopping.items.collectAsState()
+    val hasShop = shop.isNotEmpty()
+    return remember(orbs, apps, phones, items, hasShop, s.headphoneOrb, s.notifOrb, s.shopOrb) {
+        val extra = ArrayList<Orb>(3)
         if (s.headphoneOrb && phones) {
             val sp = apps.firstOrNull { it.pkg == Dyn.SPOTIFY && !it.work } ?: apps.firstOrNull { it.pkg == Dyn.SPOTIFY }
             if (sp != null) extra += Orb(id = Dyn.MUSIC, app = sp.key, name = "Spotify")
@@ -73,6 +77,7 @@ fun rememberAllOrbs(orbs: List<Orb>, s: Settings): List<Orb> {
             }
             extra += Orb(id = Dyn.NOTIF, folder = true, name = "Notifikácie", apps = keys)
         }
+        if (s.shopOrb && hasShop) extra += Dyn.shopOrb
         if (extra.isEmpty()) orbs else orbs + extra
     }
 }

@@ -199,6 +199,8 @@ fun OrbitRoot() {
     var folderId by remember { mutableStateOf<String?>(null) }
     val allOrbs = sk.orbit.launcher.data.rememberAllOrbs(orbs, s)
     val folder = allOrbs.firstOrNull { it.id == folderId && it.folder }
+        // nákupný zoznam sa dá otvoriť z ponuky plochy aj prázdny (vtedy orb nie je)
+        ?: sk.orbit.launcher.data.Dyn.shopOrb.takeIf { folderId == it.id }
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val drawer = remember { Animatable(0f) }
@@ -510,6 +512,7 @@ private fun FolderLayer(
     ) {
         last?.let { f ->
             if (f.id == sk.orbit.launcher.data.Dyn.NOTIF) NotifWindow(time, s.speed, Modifier.fillMaxSize(), onClose = onCloseFolder)
+            else if (f.id == sk.orbit.launcher.data.Dyn.SHOP) ShoppingWindow(Modifier.fillMaxSize(), onClose = onCloseFolder)
             else FolderWindow(f, time, s.speed, s.holoIcons, Modifier.fillMaxSize(),
                 onClose = onCloseFolder, onLaunch = onLaunch, onLong = onFolderAppLong, onAdd = onFolderAdd, onEdit = onFolderEdit)
         }
@@ -538,6 +541,7 @@ private fun Overlays(
             onAddFolder = { set(Ov.Edit(Orb(folder = true, name = ""), true)) },
             onDrawer = { set(Ov.None); onDrawer() },
             onSettings = { set(Ov.Settings) },
+            onShopping = { set(Ov.None); onOpenFolder(sk.orbit.launcher.data.Dyn.SHOP) },
             onAddWidget = { set(Ov.WidgetPick) },
             onEditLayout = { set(Ov.None); onEditLayout() },
         )

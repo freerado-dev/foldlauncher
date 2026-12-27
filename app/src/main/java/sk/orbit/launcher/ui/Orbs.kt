@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.getValue
@@ -153,7 +154,7 @@ class Sphere {
         }
     }
 
-    /** c = všetky orby; extras = miesta pre dočasné orby na konci zoznamu (0 = hore, 1 = dole). */
+    /** c = všetky orby; extras = miesta pre dočasné orby na konci zoznamu (0 = hore, 1 = dole, 2 = vľavo dole). */
     fun setCount(total: Int, extras: List<Int> = emptyList()) {
         val s = "$total/$extras"
         if (s == sig) return
@@ -171,8 +172,8 @@ class Sphere {
         extras.forEachIndexed { k, slot ->
             val idx = c + k
             extraCache[slot]?.let { bx[idx] = it[0]; by[idx] = it[1]; bz[idx] = it[2]; return@forEachIndexed }
-            val sx = if (slot == 0) 0.16f else 0.06f
-            val sy = if (slot == 0) -0.45f else 0.49f
+            val sx = when (slot) { 0 -> 0.16f; 1 -> 0.06f; else -> -0.5f }
+            val sy = when (slot) { 0 -> -0.45f; 1 -> 0.49f; else -> 0.12f }
             val sz = sqrt((1f - sx * sx - sy * sy).coerceAtLeast(0f))
             // z obrazovky do súradníc gule (transponovaná rotácia)
             val vx = ref[0] * sx + ref[3] * sy + ref[6] * sz
@@ -191,7 +192,8 @@ class Sphere {
                 val axis = if (ring == 0) 1 else if (ring == 1) 2 else 0
                 val free = (0..18).asSequence().map { st -> (if (st % 2 == 0) 1 else -1) * ((st + 1) / 2) * 0.15f }
                     .map { a -> spin(q, axis, a) }
-                    .firstOrNull { cand -> (0 until idx).none { o -> cand[0] * bx[o] + cand[1] * by[o] + cand[2] * bz[o] > 0.93f } } ?: q
+                    .firstOrNull { cand -> (0 until idx).none { o -> cand[0] * bx[o] + cand[1] * by[o] + cand[2] * bz[o] > 0.93f } &&
+                        extraCache.values.none { e -> cand[0] * e[0] + cand[1] * e[1] + cand[2] * e[2] > 0.93f } } ?: q
                 val dd = (free[0] - vx) * (free[0] - vx) + (free[1] - vy) * (free[1] - vy) + (free[2] - vz) * (free[2] - vz)
                 if (dd < bestD) { bestD = dd; best = free }
             }
@@ -406,7 +408,7 @@ fun OrbitArea(
     SphereBus.current = sphere
     // východzia poloha orbov
     sphere.target = if (s.homePoseOn && s.homePose.size == 9) s.homePose.toFloatArray() else null
-    sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { if (it.id == sk.orbit.launcher.data.Dyn.MUSIC) 0 else 1 })
+    sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { when (it.id) { sk.orbit.launcher.data.Dyn.MUSIC -> 0; sk.orbit.launcher.data.Dyn.NOTIF -> 1; else -> 2 } })
     val pal = flatState.value
     val palNow by rememberUpdatedState(pal)
     sphere.ringMode = pal != null && s.flatRing
@@ -434,8 +436,21 @@ fun OrbitArea(
     // notifikácie: počet na odznaku a krátky text pod orbom
     val notifs by Badges.state.collectAsState()
     val dens = LocalDensity.current
-    val badgeData = remember(orbs, notifs, apps, s.badges, s.notifTextOrb, s.renames, pal) {
+    val shop by sk.orbit.launcher.data.Shopping.items.collectAsState()
+    val cart = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.ShoppingCart)
+    val badgeData = remember(orbs, notifs, shop, apps, s.badges, s.notifTextOrb, s.renames, pal) {
         orbs.map { o ->
+            if (o.id == sk.orbit.launcher.data.Dyn.SHOP) {
+                // nákup: počet nekúpených položiek a ich začiatok pod orbom
+                val left = shop.filter { !it.done }
+                val c = if (s.badges && left.isNotEmpty()) tm.measure(if (left.size > 99) "99+" else "${left.size}",
+                    TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)) else null
+                val l = if (s.notifTextOrb && left.isNotEmpty()) tm.measure(
+                    left.take(6).joinToString(", ") { it.text }, TextStyle(color = H.Text, fontSize = 10.sp), overflow = TextOverflow.Ellipsis, maxLines = 1,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = with(dens) { 150.dp.roundToPx() }),
+                ) else null
+                return@map c to l
+            }
             val keys = if (o.folder) o.apps else listOfNotNull(o.app)
             val (count, best) = Badges.forKeys(keys, notifs)
             val countL = if (s.badges && count > 0) tm.measure(if (count > 99) "99+" else "$count",
@@ -656,7 +671,12 @@ fun OrbitArea(
                 if (o.color >= 0) drawCircle(androidx.compose.ui.graphics.lerp(fp.base, col, 0.75f * fade), rr * 0.9f, p, style = Stroke(1.6f * dp))
             } else drawOrbShell(p, rr, col.copy(alpha = col.alpha * fade), style, t + i * 3.1f, o.folder, pr)
             val filter = if (s.holoIcons) holoFilter(col) else null
-            if (o.folder) {
+            if (o.id == sk.orbit.launcher.data.Dyn.SHOP) {
+                val isz = rr * 0.95f
+                withTransform({ translate(p.x - isz / 2, p.y - isz / 2) }) {
+                    with(cart) { draw(Size(isz, isz), fade, androidx.compose.ui.graphics.ColorFilter.tint(col.copy(alpha = 1f))) }
+                }
+            } else if (o.folder) {
                 val keys = o.apps.take(6)
                 val m = keys.size
                 keys.forEachIndexed { j, k ->
