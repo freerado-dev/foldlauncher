@@ -494,7 +494,7 @@ object Sys {
         if (!launchFirst(ctx, tries)) voice(ctx)
     }
 
-    /** Ťuknutie na stred gule: podľa nastavenia asistent, Google hlas alebo zvolená aplikácia. */
+    /** Dvojité ťuknutie na stred gule: podľa nastavenia asistent, Google hlas alebo zvolená aplikácia. */
     fun core(ctx: Context) {
         val a = Store.settings.value.coreAction.let { if (it.isBlank() || it == "assist" || it == "google") Apps.DEFAULT_CORE else it }
         if (Apps.launchKey(ctx, a)) return

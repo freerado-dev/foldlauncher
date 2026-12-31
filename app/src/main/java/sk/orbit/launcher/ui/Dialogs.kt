@@ -830,7 +830,7 @@ fun SettingsScreen(
                         MenuRow(Icons.Filled.Settings, "Nastaviť Orbit ako predvolený launcher", onClick = onDefaultLauncher)
                         MenuRow(Icons.Filled.Workspaces, "Obnoviť orby podľa Fold Launchera", danger = true) { confirmReset = true }
                         Spacer(Modifier.height(10.dp))
-                        T("Orbit Launcher · ťahaj prstom = otáčanie gule orbov · podrž prázdne miesto = pridať orb · podrž orb = menu · ťukni na jadro = hlasový asistent · ťukni do vyhľadávania = všetky aplikácie",
+                        T("Orbit Launcher · ťahaj prstom = otáčanie gule orbov · podrž prázdne miesto = pridať orb · podrž orb = menu · dvakrát ťukni na jadro = hlasový asistent · ťukni do vyhľadávania = všetky aplikácie",
                             11.sp, H.Faint, Modifier.padding(6.dp), lines = 4)
                     }
                 }
@@ -934,14 +934,14 @@ private fun ThemeCard(th: LookTheme, s: Settings, modifier: Modifier) {
     }
 }
 
-/** Čo sa otvorí ťuknutím na stred gule (a mikrofónom v lište). */
+/** Čo sa otvorí dvojitým ťuknutím na stred gule (a mikrofónom v lište). */
 @Composable
 private fun CoreActionRow(key: String, onPick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val label = remember(key) { sk.orbit.launcher.data.Apps.labelForKey(ctx, key.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE }) ?: "Asistent" }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            T("Ťuknutie na stred gule a mikrofón", 14.sp, H.Text)
+            T("Dvojité ťuknutie na stred gule a mikrofón", 14.sp, H.Text)
             T(label, 12.sp, H.Dim)
         }
         GlassButton("Zmeniť", onClick = onPick)
@@ -964,7 +964,7 @@ private fun CorePicker(onDismiss: () -> Unit) {
         return
     }
     HoloDialog(onDismiss, 460.dp) {
-        DialogTitle("Ťuknutie na stred gule", "Vyber, čo sa má otvoriť – vyskúšaj, ktorá možnosť ti vyhovuje")
+        DialogTitle("Dvojité ťuknutie na stred gule", "Vyber, čo sa má otvoriť – vyskúšaj, ktorá možnosť ti vyhovuje")
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
             targets.forEach { e ->
                 val on = e.key == cur

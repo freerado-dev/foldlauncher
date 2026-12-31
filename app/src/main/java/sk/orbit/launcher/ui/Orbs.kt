@@ -537,6 +537,7 @@ fun OrbitArea(
     val pullDown by rememberUpdatedState(onPullDown)
     val pullOn by rememberUpdatedState(s.pullDownNotif)
     val lastEmptyTap = remember { longArrayOf(0L) }
+    val lastCoreTap = remember { longArrayOf(0L) }
     val lastEmptyPos = remember { floatArrayOf(0f, 0f) }
     val geo = remember { FloatArray(4) } // cx, cy, R, coreR
 
@@ -613,7 +614,14 @@ fun OrbitArea(
                             val o = cur.getOrNull(target)
                             when {
                                 o != null -> tap(o)
-                                hypot(ch.position.x - geo[0], ch.position.y - geo[1]) < geo[3] -> core()
+                                hypot(ch.position.x - geo[0], ch.position.y - geo[1]) < geo[3] -> {
+                                    // stred reaguje len na dvojité ťuknutie, aby sa nespustil omylom
+                                    val now = ch.uptimeMillis
+                                    if (now - lastCoreTap[0] < viewConfiguration.doubleTapTimeoutMillis) {
+                                        lastCoreTap[0] = 0L
+                                        core()
+                                    } else lastCoreTap[0] = now
+                                }
                                 else -> {
                                     // dvojité ťuknutie na prázdne miesto (mimo orbov a stredu)
                                     val now = ch.uptimeMillis
