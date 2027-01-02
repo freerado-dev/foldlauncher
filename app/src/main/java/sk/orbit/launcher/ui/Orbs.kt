@@ -106,6 +106,8 @@ private const val TAU = (2 * PI).toFloat()
 private fun onCoreHitCenter(p: Offset, geo: FloatArray) = hypot(p.x - geo[0], p.y - geo[1]) < geo[3]
 
 /** Prístup k aktuálnej guli (uloženie východzej polohy, návrat po stlačení Domov). */
+private val IDENTITY3 = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+
 object SphereBus {
     @Volatile var current: Sphere? = null
     /** Orb, ktorý sa práve presúva prstom po čiare gule (id), inak null. */
@@ -312,6 +314,8 @@ class Sphere {
     /** Krok fyziky: zotrvačnosť sa pomaly vracia k samovoľnému otáčaniu. */
     /** Východzia poloha (matica 3×3) – ak je nastavená, guľa sa do nej po chvíli sama vráti. */
     var target: FloatArray? = null
+    /** Uložená východzia poloha aj keď samovoľný návrat je vypnutý – pre okamžitý návrat gestom. */
+    var homeAny: FloatArray? = null
     /** Vrátiť sa hneď (napr. po stlačení Domov). */
     @Volatile var homeNow = false
     private var idleSince = 0f
@@ -323,7 +327,7 @@ class Sphere {
         if (touching) { idleSince = t; homeNow = false; return }
         if (frozen) { stop(); idleSince = t; return }
         if (ringMode) {
-            if (target != null) {
+            if (target != null || homeNow) {
                 if (!homeNow && t - idleSince <= 2.5f) { wz *= exp(-dt * 1.6f); ringAngle += wz * dt; return }
                 wz *= exp(-dt * 7f)
                 val turn = TAU
@@ -337,7 +341,8 @@ class Sphere {
             ringAngle = (ringAngle + wz * dt) % TAU
             return
         }
-        val tg = target
+        val tg = target ?: if (homeNow) homeAny else null
+        if (homeNow && tg == null) homeNow = false
         if (tg != null && (homeNow || t - idleSince > 2.5f)) {
             // plynulý návrat do východzej polohy (interpolácia kvaterniónov)
             val d = exp(-dt * 7f)
@@ -468,6 +473,7 @@ fun OrbitArea(
     SphereBus.current = sphere
     // východzia poloha orbov
     sphere.target = if (s.homePoseOn && s.homePose.size == 9) s.homePose.toFloatArray() else null
+    sphere.homeAny = if (s.homePose.size == 9) s.homePose.toFloatArray() else IDENTITY3
     sphere.setCount(orbs.size, orbs.filter { sk.orbit.launcher.data.Dyn.isDyn(it) }.map { when (it.id) { sk.orbit.launcher.data.Dyn.MUSIC -> 0; sk.orbit.launcher.data.Dyn.NOTIF -> 1; else -> 2 } }, orbs.map { s.orbPos[it.id] })
     val movingId = SphereBus.moving.value
     sphere.frozen = movingId != null
@@ -615,12 +621,17 @@ fun OrbitArea(
                             when {
                                 o != null -> tap(o)
                                 hypot(ch.position.x - geo[0], ch.position.y - geo[1]) < geo[3] -> {
-                                    // stred reaguje len na dvojité ťuknutie, aby sa nespustil omylom
+                                    // jedno ťuknutie na stred = orby hneď do východzej polohy,
+                                    // dvojité ťuknutie = asistent
                                     val now = ch.uptimeMillis
                                     if (now - lastCoreTap[0] < viewConfiguration.doubleTapTimeoutMillis) {
                                         lastCoreTap[0] = 0L
                                         core()
-                                    } else lastCoreTap[0] = now
+                                    } else {
+                                        lastCoreTap[0] = now
+                                        sphere.touching = false
+                                        sphere.homeNow = true
+                                    }
                                 }
                                 else -> {
                                     // dvojité ťuknutie na prázdne miesto (mimo orbov a stredu)

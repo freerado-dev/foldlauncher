@@ -163,11 +163,17 @@ fun OrbitRoot() {
     val lstate by lifecycle.currentStateFlow.collectAsState()
     val visible = lstate.isAtLeast(Lifecycle.State.STARTED)
     val time = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(visible) {
-        if (!visible) return@LaunchedEffect
+    // pod nastaveniami (cez celú obrazovku) animácie stoja – šetrí batériu
+    val animPaused = remember { mutableStateOf(false) }
+    val fpsCap by rememberUpdatedState(s.fpsCap)
+    LaunchedEffect(visible, animPaused.value) {
+        if (!visible || animPaused.value) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             withFrameNanos { n ->
+                // obmedzenie snímok (60/30 fps) – menej prekresľovania gule
+                val cap = fpsCap
+                if (cap > 0 && n - last < 1_000_000_000L / cap - 3_000_000L) return@withFrameNanos
                 var t = time.floatValue + ((n - last) / 1e9f).coerceAtMost(0.1f)
                 if (t > 20000f) t -= 20000f
                 time.floatValue = t
@@ -196,6 +202,7 @@ fun OrbitRoot() {
 
     // ---------- stav ----------
     var ov by remember { mutableStateOf<Ov>(Ov.None) }
+    androidx.compose.runtime.SideEffect { animPaused.value = ov == Ov.Settings }
     var folderId by remember { mutableStateOf<String?>(null) }
     val allOrbs = sk.orbit.launcher.data.rememberAllOrbs(orbs, s)
     val folder = allOrbs.firstOrNull { it.id == folderId && it.folder }

@@ -15,7 +15,11 @@ class LockAdmin : DeviceAdminReceiver()
 
 /** Služba Dostupnosti – zamknutie ako tlačidlom (biometria potom funguje), ako vo Fold Launcheri. */
 class LockService : AccessibilityService() {
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        instance = this
+        // služba slúži len na zamknutie – nechceme dostávať žiadne udalosti z iných aplikácií
+        runCatching { serviceInfo = serviceInfo.apply { eventTypes = 0; packageNames = arrayOf(packageName) } }
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     override fun onUnbind(intent: Intent?): Boolean {

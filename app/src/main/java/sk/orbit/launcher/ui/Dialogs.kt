@@ -676,7 +676,7 @@ fun SettingsScreen(
                     }
                     "theme" -> ThemePage(s)
                     "look" -> {
-                        Toggle("Východzia poloha orbov", if (s.homePose.size == 9) "Zapnuté: po otočení sa orby po chvíli vrátia do uloženej polohy. Vypnuté: ostanú tak, ako ich necháš." else "Najprv ulož polohu tlačidlom nižšie", s.homePoseOn) { v ->
+                        Toggle("Východzia poloha orbov", if (s.homePose.size == 9) "Zapnuté: po otočení sa orby po chvíli vrátia do uloženej polohy. Vypnuté: ostanú tak, ako ich necháš. Jedno ťuknutie na stred gule ich vráti hneď." else "Najprv ulož polohu tlačidlom nižšie", s.homePoseOn) { v ->
                     if (v && s.homePose.size != 9) SphereBus.saveHome()
                     else Store.update { it.copy(homePoseOn = v) }
                 }
@@ -710,6 +710,14 @@ fun SettingsScreen(
                         Toggle("Otáčanie ikon v priečinkoch", "Miniatúry aplikácií krúžia vo vnútri orbu priečinka", s.spinFolderIcons) { v -> Store.update { it.copy(spinFolderIcons = v) } }
                         Toggle("Holografické ikony", "Ikony aplikácií v jednej farbe orbu", s.holoIcons) { v -> Store.update { it.copy(holoIcons = v) } }
                         SliderRow("Rýchlosť animácií", s.speed, 0.2f..2.5f, "${"%.1f".format(s.speed)}×") { v -> Store.update { it.copy(speed = v) } }
+                        T("Plynulosť animácií (šetrenie batérie)", 14.sp, H.Text, Modifier.padding(start = 6.dp, top = 6.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "Max (120 Hz)", 60 to "60 fps", 30 to "30 fps – úsporné").forEach { (v, l) ->
+                                Pill(l, s.fpsCap == v) { Store.update { it.copy(fpsCap = v) } }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
                         if (!flat) SliderRow("Množstvo hviezd a častíc", s.particles, 0.3f..2f, "${"%.1f".format(s.particles)}×") { v -> Store.update { it.copy(particles = v) } }
                         SliderRow("Rozostup orbov (veľkosť gule)", lay.spread, 0.6f..2.2f, "${(lay.spread * 100).toInt()} %") { v -> Store.editLayout(profile) { it.copy(spread = v) } }
                         T("Platí pre: ${sk.orbit.launcher.data.Profiles.label(profile)}. Každý displej a orientácia má vlastný rozostup. Pri väčšom rozostupe orby zasahujú aj nad panely.",

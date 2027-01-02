@@ -93,7 +93,13 @@ class BadgeService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
-    private fun refresh() = runCatching { refreshUnsafe() }.let { }
+    // viac zmien naraz (napr. skupina správ) spojíme do jedného prepočtu
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val doRefresh = Runnable { runCatching { refreshUnsafe() } }
+    private fun refresh() {
+        handler.removeCallbacks(doRefresh)
+        handler.postDelayed(doRefresh, 150)
+    }
 
     private fun refreshUnsafe() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return

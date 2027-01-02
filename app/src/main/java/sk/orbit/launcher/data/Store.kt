@@ -67,6 +67,8 @@ data class Settings(
     val rotateOrbs: Boolean = true,
     val orbLines: Boolean = true,
     val speed: Float = 1f,
+    /** obmedzenie snímok animácií: 0 = podľa displeja, 60, 30 */
+    val fpsCap: Int = 0,
     val particles: Float = 1f,
     val orbScale: Float = 1f,
     val holoIcons: Boolean = false,
@@ -206,13 +208,24 @@ object Store {
 
     /** Obnoví zálohu – vráti false, ak súbor nie je záloha Orbit Launchera. */
     fun importJson(ctx: Context, text: String): Boolean = runCatching {
+        // ochrana: príliš veľký alebo poškodený súbor nesmie zmazať súčasné nastavenia
+        if (text.length > 8_000_000) return false
         val o = JSONObject(text)
         if (o.optString("app") != "OrbitLauncher") return false
         val data = o.getJSONObject("data")
-        val e = prefs.edit().clear()
-        data.keys().forEach { k -> e.putString(k, data.getString(k)) }
-        e.commit()
-        init(ctx)
+        val incoming = LinkedHashMap<String, String>()
+        data.keys().forEach { k ->
+            val v = data.get(k)
+            if (k.length > 200 || v !is String) return false
+            incoming[k] = v
+        }
+        // hlavné časti musia byť platný JSON, inak zálohu odmietneme ešte pred zmenou
+        incoming["settings"]?.let { JSONObject(it) }
+        val old = prefs.all.filterValues { it is String }.mapValues { it.value as String }
+        fun write(m: Map<String, String>) { val e = prefs.edit().clear(); m.forEach { (k, v) -> e.putString(k, v) }; e.commit() }
+        write(incoming)
+        val ok = runCatching { init(ctx) }.isSuccess
+        if (!ok) { write(old); runCatching { init(ctx) }; return false }
         true
     }.getOrDefault(false)
 
@@ -323,7 +336,7 @@ object Store {
         .put("topBar", s.topBar).put("topWidget", s.topWidget)
         .put("searchBar", s.searchBar).put("recentBar", s.recentBar)
         .put("rotateOrbs", s.rotateOrbs).put("orbLines", s.orbLines)
-        .put("speed", s.speed.toDouble()).put("particles", s.particles.toDouble()).put("orbScale", s.orbScale.toDouble())
+        .put("speed", s.speed.toDouble()).put("fpsCap", s.fpsCap).put("particles", s.particles.toDouble()).put("orbScale", s.orbScale.toDouble())
         .put("holoIcons", s.holoIcons).put("seconds", s.seconds)
         .put("weather", s.weather).put("city", s.city).put("initialized", s.initialized)
         .put("spread", s.spread.toDouble()).put("panelWidth", s.panelWidth.toDouble()).put("panelAlpha", s.panelAlpha.toDouble())
@@ -365,6 +378,7 @@ object Store {
             rotateOrbs = j.optBoolean("rotateOrbs", d.rotateOrbs),
             orbLines = j.optBoolean("orbLines", d.orbLines),
             speed = j.optDouble("speed", d.speed.toDouble()).toFloat(),
+            fpsCap = j.optInt("fpsCap", d.fpsCap).let { if (it == 60 || it == 30) it else 0 },
             particles = j.optDouble("particles", d.particles.toDouble()).toFloat(),
             orbScale = j.optDouble("orbScale", d.orbScale.toDouble()).toFloat(),
             holoIcons = j.optBoolean("holoIcons", d.holoIcons),
