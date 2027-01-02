@@ -17,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
       - name: Assemble optimised APK
+        env:
+          ORBIT_SIGN_PASSWORD: ${{ secrets.ORBIT_SIGN_PASSWORD }}
         run: |
           set -o pipefail
           ./gradlew assembleRelease --console=plain 2>&1 | tee build.log

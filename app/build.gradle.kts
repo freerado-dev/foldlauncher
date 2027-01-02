@@ -17,12 +17,15 @@ android {
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
+    // Podpisový kľúč je v repozitári zašifrovaný; heslo je len v tajnom nastavení GitHubu (ORBIT_SIGN_PASSWORD).
+    val signPass: String? = System.getenv("ORBIT_SIGN_PASSWORD")?.takeIf { it.isNotBlank() }
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "foldlauncher"
-            keyAlias = "foldlauncher"
-            keyPassword = "foldlauncher"
+        create("release") {
+            storeFile = file("orbit-release.p12")
+            storeType = "PKCS12"
+            storePassword = signPass
+            keyAlias = "orbit"
+            keyPassword = signPass
         }
     }
     buildTypes {
@@ -30,10 +33,15 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     lint { checkReleaseBuilds = false }
+    // bez hesla sa release nezostaví (nikdy nepodpíšeme iným kľúčom)
+    gradle.taskGraph.whenReady {
+        if (allTasks.any { it.name.contains("Release") } && signPass == null)
+            throw GradleException("Chýba tajné heslo ORBIT_SIGN_PASSWORD (GitHub → Settings → Secrets and variables → Actions)")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
