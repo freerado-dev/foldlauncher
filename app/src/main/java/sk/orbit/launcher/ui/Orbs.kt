@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
+import sk.orbit.launcher.data.Sys
+import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.graphics.ImageBitmap
@@ -538,6 +540,15 @@ fun OrbitArea(
     val tap by rememberUpdatedState(onOrb)
     val long by rememberUpdatedState(onOrbLong)
     val core by rememberUpdatedState(onCore)
+    val sNow by rememberUpdatedState(s)
+    val tapCtx = androidx.compose.ui.platform.LocalContext.current
+    val tapHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val tapScope = androidx.compose.runtime.rememberCoroutineScope()
+    val pendingTap = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val coreSingle: () -> Unit = {
+        tapHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        Sys.run(tapCtx, sNow.coreTap)
+    }
     val empty by rememberUpdatedState(onEmptyLong)
     val emptyDouble by rememberUpdatedState(onEmptyDoubleTap)
     val pullDown by rememberUpdatedState(onPullDown)
@@ -621,16 +632,25 @@ fun OrbitArea(
                             when {
                                 o != null -> tap(o)
                                 hypot(ch.position.x - geo[0], ch.position.y - geo[1]) < geo[3] -> {
-                                    // jedno ťuknutie na stred = orby hneď do východzej polohy,
-                                    // dvojité ťuknutie = asistent
+                                    // akcie pre jedno a dvojité ťuknutie sa nastavujú v Nastavenia → Gestá
+                                    val st = sNow
+                                    val single = st.coreTap != Sys.NONE
+                                    val double = st.coreAction != Sys.NONE
                                     val now = ch.uptimeMillis
-                                    if (now - lastCoreTap[0] < viewConfiguration.doubleTapTimeoutMillis) {
+                                    sphere.touching = false
+                                    if (!double) {
+                                        if (single) coreSingle()
+                                    } else if (now - lastCoreTap[0] < viewConfiguration.doubleTapTimeoutMillis) {
                                         lastCoreTap[0] = 0L
+                                        pendingTap[0]?.cancel(); pendingTap[0] = null
                                         core()
                                     } else {
                                         lastCoreTap[0] = now
-                                        sphere.touching = false
-                                        sphere.homeNow = true
+                                        if (single) {
+                                            pendingTap[0]?.cancel()
+                                            val wait = viewConfiguration.doubleTapTimeoutMillis
+                                            pendingTap[0] = tapScope.launch { kotlinx.coroutines.delay(wait); pendingTap[0] = null; coreSingle() }
+                                        }
                                     }
                                 }
                                 else -> {

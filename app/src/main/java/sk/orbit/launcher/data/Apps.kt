@@ -495,8 +495,30 @@ object Sys {
     }
 
     /** Dvojité ťuknutie na stred gule: podľa nastavenia asistent, Google hlas alebo zvolená aplikácia. */
-    fun core(ctx: Context) {
-        val a = Store.settings.value.coreAction.let { if (it.isBlank() || it == "assist" || it == "google") Apps.DEFAULT_CORE else it }
+    const val NONE = "none"
+    const val HOME = "home"
+
+    /** Spustí akciu stredu gule podľa kľúča: nič, návrat orbov, alebo asistent/aplikácia. */
+    fun run(ctx: Context, key: String) {
+        when (key) {
+            NONE -> Unit
+            HOME -> sk.orbit.launcher.ui.SphereBus.goHome()
+            else -> launchCore(ctx, key)
+        }
+    }
+
+    /** Dvojité ťuknutie na stred gule. */
+    fun core(ctx: Context) = run(ctx, Store.settings.value.coreAction)
+
+    /** Mikrofón v lište – vždy asistent: zvolený pre stred gule, inak predvolený. */
+    fun mic(ctx: Context) {
+        val st = Store.settings.value
+        val k = listOf(st.coreAction, st.coreTap).firstOrNull { it != NONE && it != HOME } ?: ""
+        launchCore(ctx, k)
+    }
+
+    private fun launchCore(ctx: Context, key: String) {
+        val a = key.let { if (it.isBlank() || it == "assist" || it == "google") Apps.DEFAULT_CORE else it }
         if (Apps.launchKey(ctx, a)) return
         // zvolený spôsob nefunguje (napr. po aktualizácii Gemini/Bixby) – skúsime ďalšie a dáme vedieť
         val fallbacks = listOf(Apps.SYS_ASSIST, Apps.DEFAULT_CORE, Apps.PKG + "com.google.android.apps.bard", Apps.PKG + "com.samsung.android.bixby.agent")

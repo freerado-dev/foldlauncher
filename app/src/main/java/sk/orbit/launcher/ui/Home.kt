@@ -291,7 +291,8 @@ fun OrbitRoot() {
     val hold = { k: PanelKind -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); ov = Ov.Panel(k) }
     val data = PanelData(now, battery, stats, weather, events, history, orbs, apps.size)
 
-    BackHandler(true) { }
+    // gesto späť (švihnutie z boku) na ploche = orby hneď do východzej polohy
+    BackHandler(true) { if (Store.settings.value.backHome) SphereBus.goHome() }
     BackHandler(drawerShown) { closeDrawer() }
     BackHandler(folder != null) { folderId = null }
     BackHandler(editMode) { editMode = false }
@@ -356,7 +357,7 @@ fun OrbitRoot() {
                             Spacer(Modifier.height(if (pal != null) 14.dp else 8.dp))
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                 ResizeBox(editMode, s, lay.barsW, 0f, null, Dp.Unspecified, Edge.RIGHT or Edge.LEFT, xDp = lay.barsX, movable = true, minW = 160f, onCommit = commitBars) {
-                                    SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.core(ctx) },
+                                    SearchPill(s, time, Modifier.fillMaxWidth(), { openDrawer(true) }, { Sys.mic(ctx) },
                                         onUp = { dragDrawer(it) }, onUpEnd = { settle(it) }) { hold(PanelKind.SEARCH) }
                                 }
                             }

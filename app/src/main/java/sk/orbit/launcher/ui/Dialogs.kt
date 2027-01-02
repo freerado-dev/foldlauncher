@@ -646,7 +646,7 @@ fun SettingsScreen(
     val flat = s.theme != LookTheme.HOLO
     var confirmReset by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf<String?>(null) }
-    var pickCore by remember { mutableStateOf(false) }
+    var pickCore by remember { mutableStateOf<Boolean?>(null) } // true = dvojité, false = jedno ťuknutie
     val pageTitle = when (page) {
         "look" -> "Guľa a animácie"; "layout" -> "Rozloženie a panely"; "clock" -> "Hodiny a počasie"
         "drawer" -> "Zoznam aplikácií"; "notif" -> "Notifikácie"; "gest" -> "Gestá a zamykanie"
@@ -676,7 +676,7 @@ fun SettingsScreen(
                     }
                     "theme" -> ThemePage(s)
                     "look" -> {
-                        Toggle("Východzia poloha orbov", if (s.homePose.size == 9) "Zapnuté: po otočení sa orby po chvíli vrátia do uloženej polohy. Vypnuté: ostanú tak, ako ich necháš. Jedno ťuknutie na stred gule ich vráti hneď." else "Najprv ulož polohu tlačidlom nižšie", s.homePoseOn) { v ->
+                        Toggle("Východzia poloha orbov", if (s.homePose.size == 9) "Zapnuté: po otočení sa orby po chvíli vrátia do uloženej polohy. Vypnuté: ostanú tak, ako ich necháš. Gesto späť (švihnutie z boku) ich vráti hneď." else "Najprv ulož polohu tlačidlom nižšie", s.homePoseOn) { v ->
                     if (v && s.homePose.size != 9) SphereBus.saveHome()
                     else Store.update { it.copy(homePoseOn = v) }
                 }
@@ -804,7 +804,9 @@ fun SettingsScreen(
 
                     }
                     "gest" -> {
-                        CoreActionRow(s.coreAction) { pickCore = true }
+                        CoreActionRow("Jedno ťuknutie na stred gule", s.coreTap) { pickCore = false }
+                        CoreActionRow("Dvojité ťuknutie na stred gule", s.coreAction) { pickCore = true }
+                        Toggle("Gesto späť vráti orby do východzej polohy", "Švihnutie z boku (krok späť) na ploche otočí orby hneď domov", s.backHome) { v -> Store.update { it.copy(backHome = v) } }
                         Toggle("Potiahnutie nadol otvorí notifikácie", "Ťah nadol na prázdnom mieste mimo gule", s.pullDownNotif) { v -> Store.update { it.copy(pullDownNotif = v) } }
                         Toggle("Dvojité ťuknutie zamkne obrazovku", "Na prázdne miesto plochy, mimo orbov a stredu", s.doubleTapLock) { v -> Store.update { it.copy(doubleTapLock = v) } }
                         if (s.doubleTapLock) {
@@ -846,7 +848,7 @@ fun SettingsScreen(
         }
     }
     if (showHidden) HiddenAppsDialog { showHidden = false }
-    if (pickCore) CorePicker { pickCore = false }
+    pickCore?.let { dbl -> CorePicker(dbl) { pickCore = null } }
     if (confirmReset) HoloDialog({ confirmReset = false }, 380.dp) {
         DialogTitle("Obnoviť orby?", "Orby sa nahradia priečinkami Ai grafika, Smart home, Práca, Financie, Socky a aplikáciami Galéria, Fotoaparát, Brave, Telefón.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -942,53 +944,68 @@ private fun ThemeCard(th: LookTheme, s: Settings, modifier: Modifier) {
     }
 }
 
-/** Čo sa otvorí dvojitým ťuknutím na stred gule (a mikrofónom v lište). */
+/** Akcia pre ťuknutie na stred gule (jedno alebo dvojité). */
 @Composable
-private fun CoreActionRow(key: String, onPick: () -> Unit) {
+private fun CoreActionRow(title: String, key: String, onPick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val label = remember(key) { sk.orbit.launcher.data.Apps.labelForKey(ctx, key.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE }) ?: "Asistent" }
+    val label = remember(key) {
+        when (key) {
+            sk.orbit.launcher.data.Sys.NONE -> "Žiadna akcia"
+            sk.orbit.launcher.data.Sys.HOME -> "Návrat orbov do východzej polohy"
+            else -> sk.orbit.launcher.data.Apps.labelForKey(ctx, key.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE }) ?: "Asistent"
+        }
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            T("Dvojité ťuknutie na stred gule a mikrofón", 14.sp, H.Text)
+            T(title, 14.sp, H.Text)
             T(label, 12.sp, H.Dim)
         }
         GlassButton("Zmeniť", onClick = onPick)
     }
 }
 
-/** Výber asistenta – rovnaké možnosti ako vo Fold Launcheri, plus ľubovoľná aplikácia. */
+/** Výber akcie pre stred gule: žiadna, návrat orbov, asistent alebo ľubovoľná aplikácia. */
 @Composable
-private fun CorePicker(onDismiss: () -> Unit) {
+private fun CorePicker(double: Boolean, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val st by Store.settings.collectAsState()
     val targets = remember { sk.orbit.launcher.data.Apps.voiceTargets(ctx) }
     var apps by remember { mutableStateOf(false) }
-    val cur = st.coreAction.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE }
+    val cur = if (double) st.coreAction.ifBlank { sk.orbit.launcher.data.Apps.DEFAULT_CORE } else st.coreTap
+    val set: (String) -> Unit = { k -> Store.update { if (double) it.copy(coreAction = k) else it.copy(coreTap = k) } }
     if (apps) {
         AppPicker("Aplikácia pre stred gule", false, emptyList(), { apps = false }) { keys ->
-            keys.firstOrNull()?.let { k -> Store.update { it.copy(coreAction = k) } }
+            keys.firstOrNull()?.let(set)
             onDismiss()
         }
         return
     }
     HoloDialog(onDismiss, 460.dp) {
-        DialogTitle("Dvojité ťuknutie na stred gule", "Vyber, čo sa má otvoriť – vyskúšaj, ktorá možnosť ti vyhovuje")
+        DialogTitle(if (double) "Dvojité ťuknutie na stred gule" else "Jedno ťuknutie na stred gule", "Vyber, čo sa má stať")
         Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-            targets.forEach { e ->
-                val on = e.key == cur
+            @Composable
+            fun Opt(key: String, label: String, icon: androidx.compose.ui.graphics.ImageBitmap?, vector: ImageVector?) {
+                val on = key == cur
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (on) LocalAccent.current.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable { Store.update { it.copy(coreAction = e.key) }; onDismiss() }
+                        .clickable { set(key); onDismiss() }
                         .padding(horizontal = 10.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(26.dp)) { e.icon?.let { Image(it, null, Modifier.fillMaxSize()) } }
+                    Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                        if (icon != null) Image(icon, null, Modifier.fillMaxSize())
+                        else if (vector != null) Icon(vector, null, tint = LocalAccent.current, modifier = Modifier.size(22.dp))
+                    }
                     Spacer(Modifier.width(12.dp))
-                    T(e.label, 14.sp, H.Text, Modifier.weight(1f), lines = 2)
+                    T(label, 14.sp, H.Text, Modifier.weight(1f), lines = 2)
                     if (on) Icon(Icons.Filled.Check, null, tint = LocalAccent.current, modifier = Modifier.size(18.dp))
                 }
             }
+            Opt(sk.orbit.launcher.data.Sys.NONE, "Žiadna akcia", null, Icons.Filled.Close)
+            Opt(sk.orbit.launcher.data.Sys.HOME, "Návrat orbov do východzej polohy", null, Icons.Filled.Workspaces)
+            Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(LocalAccent.current.copy(alpha = 0.15f)))
+            targets.forEach { e -> Opt(e.key, e.label, e.icon, null) }
             MenuRow(Icons.Filled.Apps, "Inú aplikáciu…") { apps = true }
         }
     }

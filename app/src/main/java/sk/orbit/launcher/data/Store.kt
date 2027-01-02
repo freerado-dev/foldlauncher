@@ -105,6 +105,10 @@ data class Settings(
     val doubleTapLock: Boolean = true,
     val pullDownNotif: Boolean = true,
     val coreAction: String = "",
+    /** jedno ťuknutie na stred gule: "none", "home" alebo asistent/aplikácia */
+    val coreTap: String = "none",
+    /** gesto späť na ploche vráti orby do východzej polohy */
+    val backHome: Boolean = true,
     val lineStrength: Float = 1f,
     val homePoseOn: Boolean = false,
     val homePose: List<Float> = emptyList(),
@@ -345,7 +349,7 @@ object Store {
         .put("rpNote", s.rpNote).put("rpStats", s.rpStats).put("rpLog", s.rpLog)
         .put("topChips", s.topChips).put("ptWeather", s.ptWeather).put("ptBattery", s.ptBattery).put("ptChips", s.ptChips)
         .put("recentCount", s.recentCount).put("searchMic", s.searchMic)
-        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("pullDownNotif", s.pullDownNotif).put("coreAction", s.coreAction).put("lineStrength", s.lineStrength.toDouble())
+        .put("presetV", s.presetV).put("spinFolderIcons", s.spinFolderIcons).put("doubleTapLock", s.doubleTapLock).put("pullDownNotif", s.pullDownNotif).put("coreAction", s.coreAction).put("coreTap", s.coreTap).put("backHome", s.backHome).put("lineStrength", s.lineStrength.toDouble())
         .put("homePoseOn", s.homePoseOn).put("homePose", JSONArray(s.homePose.map { it.toDouble() })).put("clockApp", s.clockApp).put("weatherApp", s.weatherApp).put("badges", s.badges).put("notifText", s.notifText).put("notifTextOrb", s.notifTextOrb).put("headphoneOrb", s.headphoneOrb).put("notifOrb", s.notifOrb).put("shopOrb", s.shopOrb)
         .put("orbPos", JSONObject().also { o -> s.orbPos.forEach { (k, v) -> o.put(k, JSONArray(v.map { it.toDouble() })) } }).put("snapGrid", s.snapGrid).put("gridStep", s.gridStep.toDouble())
         .put("drawerStyle", s.drawerStyle.name).put("drawerSort", s.drawerSort.name).put("alphabet", s.alphabet)
@@ -409,6 +413,8 @@ object Store {
             doubleTapLock = j.optBoolean("doubleTapLock", true),
             pullDownNotif = j.optBoolean("pullDownNotif", true),
             coreAction = j.optString("coreAction", "").let { if (it == "assist" || it == "google") "" else it },
+            coreTap = j.optString("coreTap", d.coreTap),
+            backHome = j.optBoolean("backHome", d.backHome),
             lineStrength = j.optDouble("lineStrength", 1.0).toFloat(),
             homePoseOn = j.optBoolean("homePoseOn", false),
             homePose = j.optJSONArray("homePose")?.let { a -> (0 until a.length()).map { a.getDouble(it).toFloat() } } ?: emptyList(),
